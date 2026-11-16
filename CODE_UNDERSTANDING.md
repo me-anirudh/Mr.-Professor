@@ -126,6 +126,9 @@ The package is read-only with respect to the dataset. The CLI is
   - plausible-word and English stopword ratios
   - `fragmented_pages`: more than 50% single-character lines, i.e.
     glyph-by-glyph text
+  - `structured_text_loss_pages`: pages where MuPDF's structured `dict`
+    output has fewer than half the characters of plain `get_text()`
+    (`page_detail[].dict_chars` vs `chars`)
   - two-column pages, reading-order backtracks, repeating header/footer
     lines
   - captured `mupdf_warnings`

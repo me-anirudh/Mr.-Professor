@@ -144,3 +144,11 @@ def test_glyph_by_glyph_page_is_flagged_fragmented(tmp_path: Path, pdf_factory) 
     prof, _ = pp.profile_pdf(path, "f")
     assert prof["fragmented_pages"] == 1
     assert prof["page_detail"][1]["single_char_line_ratio"] > 0.9
+
+
+def test_structured_vs_plain_char_counts_recorded(profile) -> None:
+    prof, _ = profile
+    assert prof["structured_text_loss_pages"] == 0
+    for p in prof["page_detail"]:
+        assert p["dict_chars"] > 0
+        assert p["dict_chars"] >= 0.9 * p["chars"]

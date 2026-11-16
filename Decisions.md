@@ -441,3 +441,48 @@ Entry template:
   - `ruff format --check .` clean.
   - `pytest tests/test_arxiv_meta.py`: 3 passed.
 - **Outcome:** The arXiv client is lint-clean, and behaviour is unchanged.
+
+---
+
+## 2026-11-16 — `feat(profiling): measure structured-extraction text loss per page`
+
+- **Problem:** The sampled parser comparison showed that on 2412.04984,
+  sorted PyMuPDF and pymupdf4llm produced about 66k characters while plain
+  PyMuPDF (117k) and pypdf (125k) produced roughly twice as many.
+  Inspecting page 30 showed what happens:
+  - `get_text("dict")`/`rawdict` (and therefore `sort=True` and pymupdf4llm)
+    see only **50** characters.
+  - Plain `get_text()` sees **3,363**, one glyph per line.
+  - pypdf sees them with broken spacing ("r e v ealed").
+
+  Toggling every text-extraction flag did not change the `dict` result.
+  This is silent text loss in structure-based extraction, and it also
+  affects the profiler's own heading and font statistics, which are
+  computed from `dict` output.
+- **Implementation:** `profile_pdf()` records per page `dict_chars` (sum of
+  structured line characters) next to `chars` (plain text). A new
+  document-level `structured_text_loss_pages` counts pages where
+  `chars > 200` and `dict_chars < 0.5 * chars`.
+- **Results (full corpus):**
+  - **One** document is affected: 2412.04984, on 45 of 72 pages.
+  - Corpus-wide, structured extraction sees 18,772,730 of 18,870,046
+    plain-text characters (99.48%).
+
+  The loss is a known, isolated defect, not a systemic one.
+- **Why:** A parser that silently drops text is the most dangerous failure
+  for RAG: nothing errors, and the content is simply unretrievable. The
+  metric makes the failure detectable per page, so a future ingestion
+  pipeline can run the same check and fall back to another extractor.
+- **Alternatives considered:**
+  - Debugging MuPDF internals: out of scope for profiling.
+  - Treating the plain-text count as ground truth: plain text is itself
+    fragmented on these pages, so it is used only as a lower bound on what
+    exists.
+- **Files affected:** `src/rag_papers/profiling/pdf_profile.py`,
+  `tests/test_pdf_profile.py`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - New test asserting `dict_chars ≥ 0.9 × chars` and zero loss pages on a
+    normal synthetic PDF.
+  - Full suite: 83 passed. `ruff check` and `ruff format --check`: clean.
+  - Full re-profile: 212/212.
+- **Outcome:** Extraction loss is measured for every page of the corpus.

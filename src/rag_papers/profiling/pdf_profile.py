@@ -444,10 +444,12 @@ def profile_pdf(path: Path, doc_id: str) -> tuple[dict, str]:
             single = sum(1 for t in text_lines if len(t.strip()) == 1)
             frag_ratio = single / len(text_lines) if text_lines else 0.0
             chars = len(re.sub(r"\s", "", text))
+            dict_chars = sum(len(re.sub(r"\s", "", ln.text)) for ln in lines)
             pages.append(
                 {
                     "page": pno + 1,
                     "chars": chars,
+                    "dict_chars": dict_chars,
                     "images": n_img,
                     "image_coverage": round(img_cov, 3),
                     "vector_drawings": n_draw,
@@ -637,6 +639,11 @@ def profile_pdf(path: Path, doc_id: str) -> tuple[dict, str]:
         # Pages where >50% of extracted lines are a single character: glyph-by-glyph
         # positioned text (e.g. boxed transcripts) that plain extraction shreds.
         "fragmented_pages": sum(1 for p in pages if p["single_char_line_ratio"] > 0.5),
+        # Pages where MuPDF's structured (dict) extraction sees <50% of the characters its
+        # plain-text mode sees: structure-based tools built on dict output lose this text.
+        "structured_text_loss_pages": sum(
+            1 for p in pages if p["chars"] > 200 and p["dict_chars"] < 0.5 * p["chars"]
+        ),
         "two_column_pages": len(two_col_pages),
         "two_column_page_ratio": round(len(two_col_pages) / max(1, n_pages), 3),
         "order_backtracks_total": sum(p["order_backtracks"] for p in pages),
