@@ -53,7 +53,17 @@ the papers and cite them.
   from `DATASET_DIR`.
 - **Generated artifacts:** `data/` (git-ignored), or `DATA_DIR`.
 
-## 4. Components
+## 4. Documentation map
+
+| File | Role |
+|------|------|
+| `README.md` | Entry point: purpose, status, setup, checks, structure. |
+| `PROJECT_STATE.md` | Persistent memory: current phase, dataset facts, Git status, resume steps, next phase. |
+| `Decisions.md` | Why: one entry per commit. |
+| `CODE_UNDERSTANDING.md` | How the code works (this file). |
+| `ARCHITECTURE.md` | Target design. Placeholder until after dataset profiling. |
+
+## 5. Components
 
 | Component | Status |
 |-----------|--------|

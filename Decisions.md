@@ -140,3 +140,47 @@ Entry template:
     the next commit.
 - **Outcome:** Installable, tested, lint-clean skeleton with an automated
   secret/dataset guard. No RAG code yet.
+
+---
+
+## 2026-11-16 — `docs: add project documentation foundation`
+
+- **Problem:** The project must be recoverable entirely from its files. A
+  new session (human or AI) needs to know what exists, why, and exactly how
+  to resume, without relying on chat history.
+- **Implementation:**
+  - `README.md`: purpose, planned capabilities (every one marked *Not yet
+    implemented*), prerequisites, setup, checks and directory structure.
+  - `ARCHITECTURE.md`: section skeleton (context, offline/online pipelines,
+    interfaces, data model, evaluation, security, deployment, open
+    questions). Every design cell is *TBD*.
+  - `PROJECT_STATE.md`: objective, dataset location and the shallow facts
+    observed about it, phase status, completed work, decisions summary, Git
+    status, environment versions, outstanding issues, exact resume commands,
+    and a concrete Phase 1 plan.
+  - `CODE_UNDERSTANDING.md`: documentation map added.
+- **Why:** These files split the memory roles cleanly:
+  - `PROJECT_STATE.md`: where we are
+  - `Decisions.md`: why
+  - `CODE_UNDERSTANDING.md`: how the code works
+  - `ARCHITECTURE.md`: the target design
+
+  The architecture is left as a placeholder on purpose. Choosing parsers,
+  stores or models before profiling the PDFs would be guesswork.
+- **Dataset facts recorded:** only a shallow, read-only listing was done in
+  Phase 0. It found 212 sub-directories named by arXiv ID, each containing
+  exactly one `paper.pdf` (212 PDFs, about 550 MB, no other file types). The
+  PDFs were not opened or parsed.
+- **Alternatives considered:** a `docs/` directory for these files was
+  rejected for now. The four top-level documents are what a resuming session
+  looks for first. Phase-specific reports can go in `docs/` later.
+- **Files affected:** `README.md`, `ARCHITECTURE.md`, `PROJECT_STATE.md`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - `pytest`: all tests pass.
+  - `ruff check .` and `ruff format --check .`: clean.
+  - `pip install -e ".[dev]"` re-run with no missing-README warning.
+  - Hygiene check on the staged index: OK.
+  - Manual review that no document claims an unimplemented feature works.
+- **Outcome:** Phase 0 complete. The next phase is dataset profiling (see
+  `PROJECT_STATE.md`).
