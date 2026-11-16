@@ -698,3 +698,60 @@ Entry template:
   - Full suite: 91 passed. Ruff: clean.
 - **Outcome:** One command regenerates every Phase 1 report from the
   profiling data.
+
+---
+
+## 2026-11-17 — `docs: add dataset profile report and phase 1 findings`
+
+- **Problem:** Phase 1 must end with the generated dataset reports
+  committed, the requirements derived from them written up without
+  selecting technology, and the project state recorded so that Phase 2 can
+  resume from files alone.
+- **Implementation:**
+  - **Generated reports:** `docs/DATASET_PROFILE.md` and `docs/dataset/`
+    (`manifest.json`, `inventory.csv`, `extraction_quality.csv`,
+    `corpus_summary.json`, `parser_comparison.json`,
+    `domain_summary.json`, `duplicates_summary.json`). All are produced by
+    `scripts/profile_dataset.py report` and are under 1 MB each; the
+    largest is the manifest at 428 KB.
+  - **ARCHITECTURE.md:** dataset-derived requirements DR-1 to DR-14, each
+    with its evidence. The pipeline tables reference requirements, and the
+    Phase 2 open questions are listed. **No technology is chosen.**
+  - **PROJECT_STATE.md:** verified findings, Phase 1 marked complete,
+    commit list, environment, outstanding issues, exact resume steps and
+    the Phase 2 plan.
+  - **README.md:** Phase 1 status and profiling commands.
+  - **CODE_UNDERSTANDING.md:** component status and testing.
+  - **`tests/test_committed_reports.py`:** integrity checks for the
+    committed reports. IDs, hashes, sizes and counts must agree across the
+    manifest, CSVs and summary. When `DATASET_DIR` is configured, the file
+    count, every file size and about 5 SHA-256 hashes are re-checked against
+    the dataset on disk.
+- **Docling timing caveat:** Docling ran concurrently with the
+  `duplicates` and `domain` stages during 2610.00327 (5,170 s for 35 pages)
+  and with a short reproducibility run during 2610.01995 (2,168 s for 38
+  pages). Absolute times for those two papers are inflated. The conclusion
+  stands that Docling on CPU is one to three orders of magnitude slower than
+  text extraction: uncontended papers ran at 2.7–5.4 s/page against
+  ≤0.15 s/page for text extraction.
+- **Why:** Committing the generated reports gives reviewers and later phases
+  the findings without re-running a 10-minute pipeline, while the tests and
+  the deterministic generator keep them honest. Keeping requirements
+  separate from technology choices follows the phase boundary.
+- **Alternatives considered:** keeping the reports only in `data/`
+  (git-ignored). Rejected, because the findings are the deliverable of this
+  phase and must be versioned.
+- **Files affected:** `docs/DATASET_PROFILE.md`, `docs/dataset/*`,
+  `ARCHITECTURE.md`, `PROJECT_STATE.md`, `README.md`,
+  `CODE_UNDERSTANDING.md`, `tests/test_committed_reports.py`,
+  `Decisions.md`.
+- **Tests performed:**
+  - Full suite: 91 passed, including 4 committed-report integrity tests run
+    against the real dataset.
+  - `ruff check` and `ruff format --check`: clean.
+  - The report was regenerated twice and was diff-identical.
+  - The inventory and arxiv stages were re-run: byte-identical outputs
+    apart from the timestamp.
+  - Hygiene check on the staged index.
+- **Outcome:** Phase 1 complete. Next is Phase 2, architecture and
+  technology selection.

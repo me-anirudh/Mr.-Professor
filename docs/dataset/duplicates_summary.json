@@ -1,0 +1,307 @@
+{
+ "exact_duplicate_groups": [],
+ "near_duplicate_pairs": [
+  {
+   "a": "2511.19863",
+   "b": "2602.21012",
+   "jaccard": 0.036,
+   "containment": 0.3634,
+   "title_similarity": 0.527
+  },
+  {
+   "a": "2201.11927",
+   "b": "2310.03718",
+   "jaccard": 0.014,
+   "containment": 0.0352,
+   "title_similarity": 0.843
+  },
+  {
+   "a": "2201.11927",
+   "b": "2606.14415",
+   "jaccard": 0.0067,
+   "containment": 0.014,
+   "title_similarity": 0.855
+  },
+  {
+   "a": "2310.03718",
+   "b": "2606.14415",
+   "jaccard": 0.0022,
+   "containment": 0.0061,
+   "title_similarity": 0.845
+  }
+ ],
+ "boilerplate": {
+  "k": 8,
+  "min_other_docs": 3,
+  "docs_over_5pct_shared": 3,
+  "known_templates": {
+   "NeurIPS paper checklist": [
+    "2406.13352",
+    "2506.07736",
+    "2506.21584",
+    "2610.00969"
+   ],
+   "ICLR reproducibility/ethics statement": [
+    "2406.11431",
+    "2506.09353",
+    "2507.00665",
+    "2508.06249",
+    "2511.20104",
+    "2603.02588",
+    "2605.16282",
+    "2607.12166",
+    "2609.39533",
+    "2610.00251",
+    "2610.00257",
+    "2610.00316",
+    "2610.00320",
+    "2610.00327",
+    "2610.00348",
+    "2610.00392",
+    "2610.00400",
+    "2610.00568",
+    "2610.00651",
+    "2610.00815",
+    "2610.00839",
+    "2610.00850",
+    "2610.01184",
+    "2610.01349",
+    "2610.01495",
+    "2610.01564",
+    "2610.01618"
+   ],
+   "NeurIPS/ICML broader impact statement": [
+    "2604.26206",
+    "2605.16282"
+   ]
+  }
+ },
+ "boilerplate_top10": {
+  "2507.11473": 0.1085,
+  "2406.09321": 0.08,
+  "2506.11618": 0.0536,
+  "2502.10486": 0.0456,
+  "2511.18397": 0.0437,
+  "2508.14904": 0.0425,
+  "2610.00197": 0.0423,
+  "2508.17511": 0.0416,
+  "2601.00454": 0.0416,
+  "2610.00815": 0.0415
+ },
+ "max_overlap_top10": [
+  {
+   "doc": "2511.19863",
+   "other": "2602.21012",
+   "containment": 0.3634,
+   "jaccard": 0.036
+  },
+  {
+   "doc": "2602.21012",
+   "other": "2511.19863",
+   "containment": 0.3634,
+   "jaccard": 0.036
+  },
+  {
+   "doc": "2506.07736",
+   "other": "2506.21584",
+   "containment": 0.2965,
+   "jaccard": 0.1246
+  },
+  {
+   "doc": "2506.21584",
+   "other": "2506.07736",
+   "containment": 0.2965,
+   "jaccard": 0.1246
+  },
+  {
+   "doc": "2610.00969",
+   "other": "2506.21584",
+   "containment": 0.2865,
+   "jaccard": 0.1552
+  },
+  {
+   "doc": "2308.13140",
+   "other": "2410.01212",
+   "containment": 0.1599,
+   "jaccard": 0.0602
+  },
+  {
+   "doc": "2410.01212",
+   "other": "2308.13140",
+   "containment": 0.1599,
+   "jaccard": 0.0602
+  },
+  {
+   "doc": "2610.00663",
+   "other": "2610.00685",
+   "containment": 0.1469,
+   "jaccard": 0.0599
+  },
+  {
+   "doc": "2610.00685",
+   "other": "2610.00663",
+   "containment": 0.1469,
+   "jaccard": 0.0599
+  },
+  {
+   "doc": "2412.14093",
+   "other": "2511.18397",
+   "containment": 0.1286,
+   "jaccard": 0.0438
+  }
+ ],
+ "quality_flags": {
+  "2201.11927": [
+   "garbage-glyph ratio 0.0027",
+   "plausible-word ratio 0.7869"
+  ],
+  "2209.10652": [
+   "no bibliography heading detected",
+   "no recognisable academic structure",
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2410.01212": [
+   "garbage-glyph ratio 0.00651",
+   "plausible-word ratio 0.7709"
+  ],
+  "2410.15236": [
+   "no bibliography heading detected",
+   "no recognisable academic structure"
+  ],
+  "2412.04984": [
+   "glyph-by-glyph text on 56 pages",
+   "structured extraction loses text on 45 pages",
+   "plausible-word ratio 0.1398"
+  ],
+  "2502.05163": [
+   "garbage-glyph ratio 0.00242"
+  ],
+  "2503.04746": [
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2503.22760": [
+   "no bibliography heading detected"
+  ],
+  "2504.16417": [
+   "plausible-word ratio 0.6959"
+  ],
+  "2505.12567": [
+   "no bibliography heading detected",
+   "no recognisable academic structure"
+  ],
+  "2505.24313": [
+   "plausible-word ratio 0.7365"
+  ],
+  "2511.00880": [
+   "no bibliography heading detected"
+  ],
+  "2511.19863": [
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2511.20104": [
+   "older version v2 (arXiv latest v3)"
+  ],
+  "2512.13352": [
+   "no bibliography heading detected"
+  ],
+  "2601.05466": [
+   "no bibliography heading detected",
+   "no recognisable academic structure"
+  ],
+  "2602.00688": [
+   "garbage-glyph ratio 0.00237",
+   "plausible-word ratio 0.7741"
+  ],
+  "2602.03255": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2602.21012": [
+   "1 image-only page(s)",
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2602.22724": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2603.28590": [
+   "older version v4 (arXiv latest v5)"
+  ],
+  "2605.12798": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2605.25189": [
+   "short document (7 pages)"
+  ],
+  "2605.26954": [
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2606.14415": [
+   "garbage-glyph ratio 0.00221",
+   "plausible-word ratio 0.7913"
+  ],
+  "2607.17575": [
+   "older version v1 (arXiv latest v3)"
+  ],
+  "2609.39533": [
+   "older version v2 (arXiv latest v3)"
+  ],
+  "2610.00054": [
+   "short document (5 pages)"
+  ],
+  "2610.00125": [
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2610.00126": [
+   "short document (7 pages)"
+  ],
+  "2610.00136": [
+   "no arXiv stamp (non-arXiv rendering of the paper)"
+  ],
+  "2610.00151": [
+   "short document (7 pages)"
+  ],
+  "2610.00309": [
+   "no bibliography heading detected"
+  ],
+  "2610.00327": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2610.00382": [
+   "no bibliography heading detected"
+  ],
+  "2610.00392": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2610.00663": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2610.00685": [
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2610.00695": [
+   "no bibliography heading detected",
+   "no recognisable academic structure"
+  ],
+  "2610.00715": [
+   "garbage-glyph ratio 0.00288",
+   "plausible-word ratio 0.7469",
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2610.00839": [
+   "truncated compressed stream reported by MuPDF",
+   "older version v1 (arXiv latest v2)"
+  ],
+  "2610.01535": [
+   "no bibliography heading detected"
+  ],
+  "2610.01650": [
+   "no bibliography heading detected"
+  ],
+  "2610.01756": [
+   "no bibliography heading detected"
+  ],
+  "2610.01995": [
+   "garbage-glyph ratio 0.00694",
+   "plausible-word ratio 0.7843"
+  ]
+ }
+}

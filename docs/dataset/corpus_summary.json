@@ -1,0 +1,194 @@
+{
+ "documents_profiled": 212,
+ "profile_failures": 0,
+ "files": 212,
+ "valid_pdfs": 212,
+ "invalid_or_unreadable": 0,
+ "total_bytes": 575513658,
+ "extensions": {
+  ".pdf": 212
+ },
+ "detected_types": {
+  "pdf": 212
+ },
+ "pdf_versions": {
+  "1.5": 60,
+  "1.4": 2,
+  "1.6": 2,
+  "1.7": 148
+ },
+ "size_bytes": {
+  "n": 212,
+  "min": 129961,
+  "p10": 455925.2,
+  "median": 1241016.0,
+  "mean": 2714687.066,
+  "p90": 5764914.8,
+  "max": 39927761,
+  "sum": 575513658
+ },
+ "pages": {
+  "n": 212,
+  "min": 5,
+  "p10": 11.0,
+  "median": 24.0,
+  "mean": 29.92,
+  "p90": 50.7,
+  "max": 231,
+  "sum": 6343
+ },
+ "total_pages": 6343,
+ "words": {
+  "n": 212,
+  "min": 2837,
+  "p10": 5772.0,
+  "median": 12027.5,
+  "mean": 15413.769,
+  "p90": 24342.2,
+  "max": 133978,
+  "sum": 3267719
+ },
+ "chars": {
+  "n": 212,
+  "min": 15322,
+  "p10": 35099.5,
+  "median": 71074.5,
+  "mean": 89009.651,
+  "p90": 143085.1,
+  "max": 809073,
+  "sum": 18870046
+ },
+ "pdf_class": {
+  "digital": 211,
+  "mixed": 1
+ },
+ "image_only_pages_total": 1,
+ "blank_pages_total": 2,
+ "ocr_text_layer_docs": 0,
+ "fragmented_pages_total": 66,
+ "docs_with_fragmented_pages": 10,
+ "structured_text_loss_pages_total": 45,
+ "structured_char_coverage": 0.9948,
+ "docs_with_garbage_gt_0_002": 7,
+ "garbage_ratio": {
+  "n": 212,
+  "min": 0.0,
+  "p10": 0.0,
+  "median": 0.0,
+  "mean": 0.0,
+  "p90": 0.001,
+  "max": 0.00694,
+  "sum": 0.051
+ },
+ "plausible_word_ratio": {
+  "n": 212,
+  "min": 0.1398,
+  "p10": 0.866,
+  "median": 0.926,
+  "mean": 0.91,
+  "p90": 0.952,
+  "max": 0.963,
+  "sum": 192.993
+ },
+ "docs_with_ligatures": 20,
+ "docs_with_detached_diacritics": 120,
+ "line_end_hyphenations_total": 26603,
+ "two_column_docs_gt_50pct": 71,
+ "two_column_pages_total": 1533,
+ "order_backtracks_total": 35,
+ "docs_with_order_backtracks": 13,
+ "docs_with_repeating_margin_lines": 162,
+ "docs_with_mupdf_warnings": 10,
+ "metadata_coverage": {
+  "pdf_info_title": 173,
+  "pdf_info_author": 175,
+  "pdf_info_keywords": 11,
+  "arxiv_stamp": 205,
+  "heuristic_title": 211,
+  "heuristic_abstract": 196,
+  "keywords_line": 22,
+  "doi_in_first_pages": 3,
+  "venue_signal_page1": 72,
+  "registry_resolved": 212,
+  "registry_doi": 7,
+  "registry_journal_ref": 5,
+  "registry_comment": 114
+ },
+ "older_than_latest_version": [
+  "2511.20104",
+  "2602.03255",
+  "2602.22724",
+  "2603.28590",
+  "2605.12798",
+  "2607.17575",
+  "2609.39533",
+  "2610.00327",
+  "2610.00392",
+  "2610.00663",
+  "2610.00685",
+  "2610.00715",
+  "2610.00839"
+ ],
+ "no_arxiv_stamp": [
+  "2209.10652",
+  "2503.04746",
+  "2511.19863",
+  "2602.21012",
+  "2605.26954",
+  "2610.00125",
+  "2610.00136"
+ ],
+ "published_year": {
+  "2016": 1,
+  "2017": 1,
+  "2018": 1,
+  "2019": 1,
+  "2021": 1,
+  "2022": 4,
+  "2023": 10,
+  "2024": 18,
+  "2025": 59,
+  "2026": 116
+ },
+ "structure": {
+  "academic_structure": 207,
+  "has_outline": 156,
+  "references_section_found": 199,
+  "reference_style": {
+   "numeric": 53,
+   "author-year (hanging-indent estimate)": 145,
+   "None": 13,
+   "bracketed-label": 1
+  },
+  "sections_present": {
+   "introduction": 205,
+   "references": 205,
+   "abstract": 200,
+   "experiments": 192,
+   "conclusion": 189,
+   "related_work": 184,
+   "method": 176,
+   "discussion": 173,
+   "appendix": 166,
+   "results": 149,
+   "acknowledgments": 88
+  }
+ },
+ "content": {
+  "docs_with_figure_captions": 202,
+  "figure_captions_total": 2048,
+  "docs_with_table_captions": 180,
+  "table_captions_total": 1657,
+  "docs_with_algorithms": 39,
+  "docs_with_numbered_equations": 114,
+  "numbered_equation_lines_total": 1323,
+  "docs_math_font_ratio_gt_1pct": 73,
+  "docs_monospace_ratio_gt_5pct": 36,
+  "docs_with_footnotes": 68,
+  "docs_with_embedded_images": 174,
+  "docs_with_github_links": 89,
+  "docs_with_appendix": 166,
+  "docs_with_injection_like_phrases": 21,
+  "injection_like_phrases_total": 72
+ }
+}

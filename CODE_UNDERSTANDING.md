@@ -4,7 +4,7 @@ Permanent technical explanation of this codebase. It documents **only what
 exists**. Anything not built yet is marked **Not yet implemented**. Update it
 in the same commit as any change it describes.
 
-_Last updated: 2026-11-16 (Phase 0)._
+_Last updated: 2026-11-17 (end of Phase 1)._
 
 ## 1. Project purpose
 
@@ -220,13 +220,13 @@ asserts:
 | Backend / API | Not yet implemented |
 | Frontend | Not yet implemented (whether one is needed is undecided) |
 | Database / vector store | Not yet implemented |
-| Ingestion | Not yet implemented |
+| Ingestion | Not yet implemented (Phase 1 built read-only profiling only; see `rag_papers.profiling`) |
 | Chunking | Not yet implemented |
 | Embeddings | Not yet implemented |
 | Retrieval | Not yet implemented |
 | Reranking | Not yet implemented |
 | Generation | Not yet implemented |
 | Citations | Not yet implemented |
-| Evaluation | Not yet implemented |
-| Testing | Infrastructure only: pytest suite covering the package smoke test, the repo-hygiene checker and `.gitignore` rules |
+| Evaluation | Not yet implemented (Phase 1 has a parser-extraction experiment only) |
+| Testing | 91 pytest tests covering config, hygiene and `.gitignore`, and profiling (synthetic PDFs). Also `tests/test_committed_reports.py`, which checks `docs/dataset/` consistency and, when `DATASET_DIR` is set, file count, sizes and sample SHA-256s against the dataset |
 | Deployment | Not yet implemented |

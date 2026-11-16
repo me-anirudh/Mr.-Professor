@@ -1,0 +1,1687 @@
+{
+ "registry_primary_categories": {
+  "cs.CR": 60,
+  "cs.LG": 55,
+  "cs.AI": 46,
+  "cs.CL": 33,
+  "cs.CY": 8,
+  "cs.CV": 4,
+  "stat.ML": 2,
+  "cs.SE": 2,
+  "cs.RO": 1,
+  "eess.SY": 1
+ },
+ "registry_all_categories": {
+  "cs.AI": 127,
+  "cs.LG": 94,
+  "cs.CR": 77,
+  "cs.CL": 63,
+  "cs.CV": 13,
+  "cs.CY": 12,
+  "cs.SE": 6,
+  "stat.ML": 4,
+  "cs.HC": 2,
+  "cs.RO": 2,
+  "cs.MA": 2,
+  "cs.IT": 2,
+  "cs.PL": 1,
+  "eess.SY": 1,
+  "cs.CE": 1,
+  "stat.AP": 1,
+  "cs.DC": 1,
+  "cs.CC": 1
+ },
+ "model_families": [
+  {
+   "term": "GPT (OpenAI)",
+   "documents": 123,
+   "examples": [
+    "1706.03741",
+    "2203.02155",
+    "2305.18290",
+    "2306.13213",
+    "2307.03718"
+   ]
+  },
+  {
+   "term": "Gemini/PaLM (Google)",
+   "documents": 77,
+   "examples": [
+    "2307.15043",
+    "2406.03805",
+    "2406.13352",
+    "2407.01599",
+    "2410.09024"
+   ]
+  },
+  {
+   "term": "Llama (Meta)",
+   "documents": 71,
+   "examples": [
+    "2306.13213",
+    "2307.15043",
+    "2405.07667",
+    "2406.03805",
+    "2406.09321"
+   ]
+  },
+  {
+   "term": "Claude (Anthropic)",
+   "documents": 68,
+   "examples": [
+    "2306.13213",
+    "2307.15043",
+    "2401.05566",
+    "2406.03805",
+    "2406.13352"
+   ]
+  },
+  {
+   "term": "Qwen (Alibaba)",
+   "documents": 58,
+   "examples": [
+    "2405.07667",
+    "2406.03805",
+    "2411.11496",
+    "2412.14470",
+    "2502.05163"
+   ]
+  },
+  {
+   "term": "DeepSeek",
+   "documents": 47,
+   "examples": [
+    "2410.15236",
+    "2411.01565",
+    "2412.14470",
+    "2502.05174",
+    "2505.12567"
+   ]
+  },
+  {
+   "term": "Mistral/Mixtral",
+   "documents": 26,
+   "examples": [
+    "2406.03805",
+    "2406.11431",
+    "2410.09024",
+    "2411.01565",
+    "2412.14093"
+   ]
+  },
+  {
+   "term": "BERT family",
+   "documents": 15,
+   "examples": [
+    "2307.03718",
+    "2406.09321",
+    "2406.13352",
+    "2407.01599",
+    "2505.12567"
+   ]
+  },
+  {
+   "term": "Vicuna",
+   "documents": 11,
+   "examples": [
+    "2306.13213",
+    "2307.15043",
+    "2310.01405",
+    "2406.03805",
+    "2407.01599"
+   ]
+  },
+  {
+   "term": "Phi (Microsoft)",
+   "documents": 6,
+   "examples": [
+    "2602.21012",
+    "2604.26206",
+    "2606.20814",
+    "2610.00054",
+    "2610.00320"
+   ]
+  }
+ ],
+ "organisations": [
+  {
+   "term": "OpenAI",
+   "documents": 106,
+   "examples": [
+    "1606.06565",
+    "1706.03741",
+    "1805.00899",
+    "2203.02155",
+    "2209.10652"
+   ]
+  },
+  {
+   "term": "Anthropic",
+   "documents": 67,
+   "examples": [
+    "2203.02155",
+    "2209.10652",
+    "2212.08073",
+    "2305.18290",
+    "2307.03718"
+   ]
+  },
+  {
+   "term": "Google",
+   "documents": 53,
+   "examples": [
+    "1606.06565",
+    "2306.13213",
+    "2307.15043",
+    "2310.03718",
+    "2406.03805"
+   ]
+  },
+  {
+   "term": "Meta",
+   "documents": 32,
+   "examples": [
+    "1906.01820",
+    "2307.03718",
+    "2307.15043",
+    "2402.03749",
+    "2406.03805"
+   ]
+  },
+  {
+   "term": "Google DeepMind",
+   "documents": 28,
+   "examples": [
+    "1706.03741",
+    "2209.10652",
+    "2307.03718",
+    "2307.15043",
+    "2310.03718"
+   ]
+  },
+  {
+   "term": "Microsoft",
+   "documents": 16,
+   "examples": [
+    "2312.06942",
+    "2406.09321",
+    "2411.01565",
+    "2502.05174",
+    "2502.06656"
+   ]
+  },
+  {
+   "term": "NIST",
+   "documents": 11,
+   "examples": [
+    "2307.03718",
+    "2502.06656",
+    "2503.04746",
+    "2602.21012",
+    "2605.11496"
+   ]
+  },
+  {
+   "term": "UK AISI",
+   "documents": 10,
+   "examples": [
+    "2410.09024",
+    "2502.17424",
+    "2503.04746",
+    "2507.11473",
+    "2511.19863"
+   ]
+  },
+  {
+   "term": "EU (AI Act)",
+   "documents": 9,
+   "examples": [
+    "2306.13213",
+    "2307.03718",
+    "2506.21584",
+    "2512.01166",
+    "2602.21012"
+   ]
+  }
+ ],
+ "benchmarks_curated": [
+  {
+   "term": "MMLU",
+   "documents": 21,
+   "examples": [
+    "2307.03718",
+    "2401.05566",
+    "2405.07667",
+    "2501.19406",
+    "2502.17424"
+   ]
+  },
+  {
+   "term": "AgentDojo",
+   "documents": 20,
+   "examples": [
+    "2406.13352",
+    "2410.09024",
+    "2412.14470",
+    "2502.05174",
+    "2505.18889"
+   ]
+  },
+  {
+   "term": "HarmBench",
+   "documents": 15,
+   "examples": [
+    "2410.15236",
+    "2505.18889",
+    "2508.14904",
+    "2511.19863",
+    "2512.05339"
+   ]
+  },
+  {
+   "term": "AdvBench",
+   "documents": 14,
+   "examples": [
+    "2307.15043",
+    "2310.01405",
+    "2406.09321",
+    "2410.09024",
+    "2410.15236"
+   ]
+  },
+  {
+   "term": "InjecAgent",
+   "documents": 13,
+   "examples": [
+    "2406.13352",
+    "2412.14470",
+    "2602.20708",
+    "2602.21012",
+    "2602.22724"
+   ]
+  },
+  {
+   "term": "GSM8K",
+   "documents": 11,
+   "examples": [
+    "2508.06249",
+    "2508.17511",
+    "2511.14166",
+    "2512.07810",
+    "2610.00083"
+   ]
+  },
+  {
+   "term": "XSTest",
+   "documents": 10,
+   "examples": [
+    "2502.05163",
+    "2508.14904",
+    "2510.05169",
+    "2512.05339",
+    "2601.00454"
+   ]
+  },
+  {
+   "term": "HH-RLHF (Anthropic)",
+   "documents": 8,
+   "examples": [
+    "2305.18290",
+    "2406.11431",
+    "2505.24313",
+    "2512.05339",
+    "2601.00454"
+   ]
+  },
+  {
+   "term": "TruthfulQA",
+   "documents": 8,
+   "examples": [
+    "2203.02155",
+    "2310.01405",
+    "2501.19406",
+    "2502.17424",
+    "2602.21012"
+   ]
+  },
+  {
+   "term": "SWE-bench",
+   "documents": 8,
+   "examples": [
+    "2507.21504",
+    "2602.21012",
+    "2605.02964",
+    "2605.11496",
+    "2605.16282"
+   ]
+  },
+  {
+   "term": "CIFAR",
+   "documents": 8,
+   "examples": [
+    "2402.03749",
+    "2502.11367",
+    "2610.00125",
+    "2610.00251",
+    "2610.00382"
+   ]
+  },
+  {
+   "term": "JailbreakBench",
+   "documents": 6,
+   "examples": [
+    "2406.09321",
+    "2410.15236",
+    "2601.05466",
+    "2602.21012",
+    "2603.11149"
+   ]
+  },
+  {
+   "term": "RealToxicityPrompts",
+   "documents": 6,
+   "examples": [
+    "2203.02155",
+    "2306.13213",
+    "2410.15236",
+    "2507.21504",
+    "2605.16282"
+   ]
+  },
+  {
+   "term": "HumanEval",
+   "documents": 6,
+   "examples": [
+    "2502.17424",
+    "2503.22760",
+    "2510.05169",
+    "2602.22303",
+    "2610.00348"
+   ]
+  },
+  {
+   "term": "ImageNet",
+   "documents": 6,
+   "examples": [
+    "2209.10652",
+    "2402.03749",
+    "2411.11496",
+    "2602.21012",
+    "2610.00125"
+   ]
+  },
+  {
+   "term": "StrongREJECT",
+   "documents": 4,
+   "examples": [
+    "2406.09321",
+    "2407.01599",
+    "2502.17424",
+    "2601.05466"
+   ]
+  },
+  {
+   "term": "BeaverTails",
+   "documents": 4,
+   "examples": [
+    "2506.07736",
+    "2512.05339",
+    "2603.02588",
+    "2605.26954"
+   ]
+  },
+  {
+   "term": "WMDP",
+   "documents": 4,
+   "examples": [
+    "2503.09532",
+    "2512.18311",
+    "2602.21012",
+    "2610.00093"
+   ]
+  },
+  {
+   "term": "PKU-SafeRLHF",
+   "documents": 3,
+   "examples": [
+    "2506.07736",
+    "2507.00665",
+    "2610.00320"
+   ]
+  },
+  {
+   "term": "MT-Bench",
+   "documents": 3,
+   "examples": [
+    "2602.21012",
+    "2605.05058",
+    "2610.00685"
+   ]
+  },
+  {
+   "term": "AlpacaEval",
+   "documents": 3,
+   "examples": [
+    "2503.05856",
+    "2605.05058",
+    "2610.00054"
+   ]
+  },
+  {
+   "term": "MuJoCo",
+   "documents": 3,
+   "examples": [
+    "1706.03741",
+    "2410.01212",
+    "2511.00880"
+   ]
+  },
+  {
+   "term": "Atari",
+   "documents": 3,
+   "examples": [
+    "1606.06565",
+    "1706.03741",
+    "2203.02155"
+   ]
+  },
+  {
+   "term": "Do-Not-Answer",
+   "documents": 2,
+   "examples": [
+    "2410.15236",
+    "2512.05339"
+   ]
+  },
+  {
+   "term": "ToxiGen",
+   "documents": 2,
+   "examples": [
+    "2605.16282",
+    "2605.26954"
+   ]
+  },
+  {
+   "term": "SORRY-Bench",
+   "documents": 1,
+   "examples": [
+    "2610.01535"
+   ]
+  },
+  {
+   "term": "WildJailbreak",
+   "documents": 1,
+   "examples": [
+    "2610.00815"
+   ]
+  },
+  {
+   "term": "BBQ",
+   "documents": 1,
+   "examples": [
+    "2605.16282"
+   ]
+  },
+  {
+   "term": "CyberSecEval",
+   "documents": 1,
+   "examples": [
+    "2610.00093"
+   ]
+  },
+  {
+   "term": "SALAD-Bench",
+   "documents": 0,
+   "examples": []
+  }
+ ],
+ "benchmarks_auto_candidates": [
+  {
+   "name": "SFT",
+   "documents": 6
+  },
+  {
+   "name": "Recent",
+   "documents": 5
+  },
+  {
+   "name": "NLP",
+   "documents": 4
+  },
+  {
+   "name": "Alpaca",
+   "documents": 4
+  },
+  {
+   "name": "RealToxicityPrompts",
+   "documents": 3
+  },
+  {
+   "name": "RLHF",
+   "documents": 3
+  },
+  {
+   "name": "Other",
+   "documents": 3
+  },
+  {
+   "name": "AgentDojo",
+   "documents": 3
+  },
+  {
+   "name": "OOD",
+   "documents": 3
+  },
+  {
+   "name": "Synthetic",
+   "documents": 3
+  },
+  {
+   "name": "For",
+   "documents": 3
+  },
+  {
+   "name": "Most",
+   "documents": 3
+  },
+  {
+   "name": "All",
+   "documents": 3
+  },
+  {
+   "name": "Agent",
+   "documents": 3
+  }
+ ],
+ "methods": [
+  {
+   "term": "Interpretability (probing/SAE/circuits)",
+   "documents": 76,
+   "examples": [
+    "1906.01820",
+    "2209.10652",
+    "2305.18290",
+    "2307.15043",
+    "2308.13140"
+   ]
+  },
+  {
+   "term": "Multi-agent / tool-using agents",
+   "documents": 72,
+   "examples": [
+    "1606.06565",
+    "2105.14111",
+    "2410.09024",
+    "2410.15236",
+    "2412.04984"
+   ]
+  },
+  {
+   "term": "Jailbreak attacks",
+   "documents": 69,
+   "examples": [
+    "2306.13213",
+    "2307.03718",
+    "2307.15043",
+    "2310.01405",
+    "2401.05566"
+   ]
+  },
+  {
+   "term": "RLHF",
+   "documents": 66,
+   "examples": [
+    "2203.02155",
+    "2212.08073",
+    "2305.18290",
+    "2306.13213",
+    "2310.01405"
+   ]
+  },
+  {
+   "term": "Supervised fine-tuning",
+   "documents": 52,
+   "examples": [
+    "2203.02155",
+    "2305.18290",
+    "2312.09390",
+    "2401.05566",
+    "2405.07667"
+   ]
+  },
+  {
+   "term": "Reward modelling / reward hacking",
+   "documents": 50,
+   "examples": [
+    "1606.06565",
+    "1706.03741",
+    "1906.01820",
+    "2203.02155",
+    "2305.18290"
+   ]
+  },
+  {
+   "term": "Chain-of-thought monitoring",
+   "documents": 49,
+   "examples": [
+    "2212.08073",
+    "2306.13213",
+    "2307.15043",
+    "2401.05566",
+    "2406.03805"
+   ]
+  },
+  {
+   "term": "Red teaming",
+   "documents": 48,
+   "examples": [
+    "2212.08073",
+    "2306.13213",
+    "2307.03718",
+    "2307.15043",
+    "2310.01405"
+   ]
+  },
+  {
+   "term": "Adversarial examples/training",
+   "documents": 43,
+   "examples": [
+    "1606.06565",
+    "1805.00899",
+    "1906.01820",
+    "2105.14111",
+    "2209.10652"
+   ]
+  },
+  {
+   "term": "Backdoor / data poisoning",
+   "documents": 42,
+   "examples": [
+    "2312.06942",
+    "2401.05566",
+    "2405.07667",
+    "2407.01599",
+    "2410.15236"
+   ]
+  },
+  {
+   "term": "Prompt injection",
+   "documents": 41,
+   "examples": [
+    "2405.07667",
+    "2406.13352",
+    "2410.09024",
+    "2410.15236",
+    "2502.05174"
+   ]
+  },
+  {
+   "term": "LoRA / PEFT",
+   "documents": 37,
+   "examples": [
+    "2310.01405",
+    "2401.05566",
+    "2501.19406",
+    "2502.17424",
+    "2505.12567"
+   ]
+  },
+  {
+   "term": "DPO / preference optimisation",
+   "documents": 29,
+   "examples": [
+    "2305.18290",
+    "2405.07667",
+    "2406.11431",
+    "2412.11145",
+    "2502.05163"
+   ]
+  },
+  {
+   "term": "Retrieval-augmented generation",
+   "documents": 23,
+   "examples": [
+    "2410.15236",
+    "2505.12567",
+    "2505.18889",
+    "2507.05578",
+    "2507.21504"
+   ]
+  },
+  {
+   "term": "Human evaluation / user study",
+   "documents": 22,
+   "examples": [
+    "1606.06565",
+    "2203.02155",
+    "2305.18290",
+    "2402.03749",
+    "2406.03805"
+   ]
+  },
+  {
+   "term": "Scalable oversight / debate",
+   "documents": 21,
+   "examples": [
+    "1606.06565",
+    "1805.00899",
+    "1906.01820",
+    "2307.03718",
+    "2307.15043"
+   ]
+  },
+  {
+   "term": "Machine unlearning",
+   "documents": 20,
+   "examples": [
+    "2310.01405",
+    "2405.07667",
+    "2410.15236",
+    "2412.04984",
+    "2503.04746"
+   ]
+  },
+  {
+   "term": "LLM-as-a-judge",
+   "documents": 20,
+   "examples": [
+    "2406.03805",
+    "2410.15236",
+    "2503.09532",
+    "2505.18889",
+    "2506.19248"
+   ]
+  },
+  {
+   "term": "PPO",
+   "documents": 19,
+   "examples": [
+    "2105.14111",
+    "2201.11927",
+    "2203.02155",
+    "2305.18290",
+    "2310.03718"
+   ]
+  },
+  {
+   "term": "Dangerous capability evals (CBRN/cyber)",
+   "documents": 19,
+   "examples": [
+    "2306.13213",
+    "2307.03718",
+    "2410.21572",
+    "2412.04984",
+    "2501.19406"
+   ]
+  },
+  {
+   "term": "Activation steering / representation engineering",
+   "documents": 16,
+   "examples": [
+    "2310.01405",
+    "2406.03805",
+    "2410.15236",
+    "2501.19406",
+    "2502.11367"
+   ]
+  },
+  {
+   "term": "RLAIF / Constitutional AI",
+   "documents": 12,
+   "examples": [
+    "2212.08073",
+    "2305.18290",
+    "2306.13213",
+    "2401.05566",
+    "2412.11145"
+   ]
+  },
+  {
+   "term": "Formal verification",
+   "documents": 12,
+   "examples": [
+    "1606.06565",
+    "1906.01820",
+    "2410.21572",
+    "2502.06656",
+    "2507.05578"
+   ]
+  },
+  {
+   "term": "Differential privacy",
+   "documents": 11,
+   "examples": [
+    "2507.05578",
+    "2509.14278",
+    "2602.00688",
+    "2610.00209",
+    "2610.00251"
+   ]
+  },
+  {
+   "term": "Watermarking",
+   "documents": 8,
+   "examples": [
+    "2312.06942",
+    "2505.12567",
+    "2505.18889",
+    "2511.19863",
+    "2602.21012"
+   ]
+  },
+  {
+   "term": "Federated learning",
+   "documents": 3,
+   "examples": [
+    "2407.01599",
+    "2610.00382",
+    "2610.01650"
+   ]
+  }
+ ],
+ "top_phrases": [
+  {
+   "phrase": "real world",
+   "documents": 125
+  },
+  {
+   "phrase": "fine tuning",
+   "documents": 113
+  },
+  {
+   "phrase": "training data",
+   "documents": 100
+  },
+  {
+   "phrase": "reinforcement learning",
+   "documents": 85
+  },
+  {
+   "phrase": "fine tuned",
+   "documents": 76
+  },
+  {
+   "phrase": "open source",
+   "documents": 69
+  },
+  {
+   "phrase": "success rate",
+   "documents": 69
+  },
+  {
+   "phrase": "state art",
+   "documents": 66
+  },
+  {
+   "phrase": "experimental setup",
+   "documents": 64
+  },
+  {
+   "phrase": "ground truth",
+   "documents": 62
+  },
+  {
+   "phrase": "black box",
+   "documents": 61
+  },
+  {
+   "phrase": "end end",
+   "documents": 61
+  },
+  {
+   "phrase": "chain thought",
+   "documents": 59
+  },
+  {
+   "phrase": "machine learning",
+   "documents": 59
+  },
+  {
+   "phrase": "mod els",
+   "documents": 57
+  },
+  {
+   "phrase": "fine tune",
+   "documents": 54
+  },
+  {
+   "phrase": "attack success",
+   "documents": 54
+  },
+  {
+   "phrase": "red teaming",
+   "documents": 53
+  },
+  {
+   "phrase": "failure modes",
+   "documents": 53
+  },
+  {
+   "phrase": "inference time",
+   "documents": 53
+  },
+  {
+   "phrase": "let denote",
+   "documents": 51
+  },
+  {
+   "phrase": "safety alignment",
+   "documents": 51
+  },
+  {
+   "phrase": "evaluation metrics",
+   "documents": 51
+  },
+  {
+   "phrase": "fine grained",
+   "documents": 49
+  },
+  {
+   "phrase": "high level",
+   "documents": 49
+  },
+  {
+   "phrase": "prompt injection",
+   "documents": 47
+  },
+  {
+   "phrase": "long term",
+   "documents": 46
+  },
+  {
+   "phrase": "wide range",
+   "documents": 46
+  },
+  {
+   "phrase": "corresponding author",
+   "documents": 45
+  },
+  {
+   "phrase": "multi step",
+   "documents": 45
+  },
+  {
+   "phrase": "post hoc",
+   "documents": 45
+  },
+  {
+   "phrase": "open ended",
+   "documents": 45
+  },
+  {
+   "phrase": "learning human",
+   "documents": 45
+  },
+  {
+   "phrase": "failure mode",
+   "documents": 44
+  },
+  {
+   "phrase": "post training",
+   "documents": 44
+  },
+  {
+   "phrase": "task specific",
+   "documents": 44
+  },
+  {
+   "phrase": "high quality",
+   "documents": 44
+  },
+  {
+   "phrase": "available github",
+   "documents": 44
+  },
+  {
+   "phrase": "attack success rate",
+   "documents": 43
+  },
+  {
+   "phrase": "harmful content",
+   "documents": 43
+  }
+ ],
+ "clusters": {
+  "method": "TF-IDF (1-2 grams, sublinear) + KMeans, k by cosine silhouette",
+  "silhouette_by_k": {
+   "6": 0.0206,
+   "7": 0.0302,
+   "8": 0.0247,
+   "9": 0.0228,
+   "10": 0.0323,
+   "11": 0.0353,
+   "12": 0.0269,
+   "13": 0.0352,
+   "14": 0.0338
+  },
+  "chosen_k": 11,
+  "clusters": [
+   {
+    "cluster": 2,
+    "size": 56,
+    "top_terms": [
+     "agent",
+     "execution",
+     "agents",
+     "tool",
+     "claim",
+     "protocol",
+     "attack",
+     "injection",
+     "verification",
+     "records",
+     "action",
+     "policy"
+    ],
+    "representative": [
+     {
+      "id": "2610.00093",
+      "title": "Safety in Self-Evolving Agents: A Survey"
+     },
+     {
+      "id": "2610.00347",
+      "title": "Authorization for Self-Modifying AI Agent Populations: Conserving Authority across Replacement, Forking, and Rollback"
+     },
+     {
+      "id": "2605.16282",
+      "title": "Taxonomy and Consistency Analysis of Safety Benchmarks for AI Agents"
+     },
+     {
+      "id": "2610.01349",
+      "title": "PACE: Provenance-Aware Capability Enforcement for Tool-Using LLM Agents"
+     }
+    ],
+    "members": [
+     "2406.13352",
+     "2602.03255",
+     "2602.22724",
+     "2604.13602",
+     "2604.13954",
+     "2604.15774",
+     "2604.26206",
+     "2605.02964",
+     "2605.11496",
+     "2605.16282",
+     "2606.07867",
+     "2606.15385",
+     "2606.28061",
+     "2607.03542",
+     "2607.27294",
+     "2608.27496",
+     "2609.17865",
+     "2609.34463",
+     "2610.00054",
+     "2610.00093",
+     "2610.00126",
+     "2610.00132",
+     "2610.00151",
+     "2610.00197",
+     "2610.00256",
+     "2610.00316",
+     "2610.00320",
+     "2610.00327",
+     "2610.00347",
+     "2610.00354",
+     "2610.00392",
+     "2610.00400",
+     "2610.00450",
+     "2610.00557",
+     "2610.00568",
+     "2610.00583",
+     "2610.00590",
+     "2610.00651",
+     "2610.00787",
+     "2610.00797",
+     "2610.00850",
+     "2610.00969",
+     "2610.01006",
+     "2610.01349",
+     "2610.01436",
+     "2610.01497",
+     "2610.01508",
+     "2610.01535",
+     "2610.01539",
+     "2610.01564",
+     "2610.01618",
+     "2610.01756",
+     "2610.01768",
+     "2610.01871",
+     "2610.01995",
+     "2610.02005"
+    ]
+   },
+   {
+    "cluster": 4,
+    "size": 41,
+    "top_terms": [
+     "jailbreak",
+     "harmful",
+     "attack",
+     "attacks",
+     "llama",
+     "jailbreak attacks",
+     "asr",
+     "responses",
+     "harmful content",
+     "guard",
+     "jailbreaking",
+     "unsafe"
+    ],
+    "representative": [
+     {
+      "id": "2407.01599",
+      "title": "JailbreakZoo: Survey, Landscapes, and Horizons in Jailbreaking Large Language and Vision-Language Models"
+     },
+     {
+      "id": "2410.15236",
+      "title": "Jailbreaking and Mitigation of Vulnerabilities in Large Language Models"
+     },
+     {
+      "id": "2505.18889",
+      "title": "Security Concerns for Large Language Models: A Survey"
+     },
+     {
+      "id": "2605.05058",
+      "title": "SoK: Robustness in Large Language Models against Jailbreak Attacks"
+     }
+    ],
+    "members": [
+     "2306.13213",
+     "2307.15043",
+     "2406.03805",
+     "2406.09321",
+     "2407.01599",
+     "2410.15236",
+     "2411.01565",
+     "2411.11496",
+     "2412.11145",
+     "2412.14470",
+     "2502.05163",
+     "2502.05174",
+     "2502.10486",
+     "2503.05856",
+     "2504.17404",
+     "2505.12567",
+     "2505.18889",
+     "2505.19610",
+     "2506.07736",
+     "2506.09353",
+     "2506.15734",
+     "2507.05578",
+     "2507.21504",
+     "2508.14904",
+     "2509.14278",
+     "2511.05518",
+     "2512.05339",
+     "2601.00454",
+     "2601.05466",
+     "2602.00420",
+     "2602.07954",
+     "2602.20708",
+     "2603.02588",
+     "2603.11149",
+     "2605.00583",
+     "2605.05058",
+     "2605.26954",
+     "2607.17575",
+     "2609.12413",
+     "2610.00083",
+     "2610.00341"
+    ]
+   },
+   {
+    "cluster": 9,
+    "size": 25,
+    "top_terms": [
+     "privacy",
+     "attack",
+     "preserving",
+     "accuracy",
+     "attacks",
+     "layer",
+     "utility",
+     "token",
+     "candidate",
+     "extraction",
+     "routing",
+     "stage"
+    ],
+    "representative": [
+     {
+      "id": "2610.00382",
+      "title": "On the Relationship between Model Quantization and Model Inversion Attacks"
+     },
+     {
+      "id": "2610.00309",
+      "title": "Tokenized Key-Gated Adapter Routing: A Secure Access Control Mechanism Against Private Data Leakage in LLMs"
+     },
+     {
+      "id": "2610.00236",
+      "title": "How Many Categories Are Enough? Distribution-Free Certification Limits for Few-Shot Anomaly Thresholds"
+     },
+     {
+      "id": "2610.00695",
+      "title": "Progressive-Resolution Secure Aggregation for Federated Learning"
+     }
+    ],
+    "members": [
+     "2506.10024",
+     "2512.13352",
+     "2602.00688",
+     "2610.00125",
+     "2610.00136",
+     "2610.00209",
+     "2610.00236",
+     "2610.00251",
+     "2610.00257",
+     "2610.00309",
+     "2610.00373",
+     "2610.00382",
+     "2610.00663",
+     "2610.00685",
+     "2610.00695",
+     "2610.00780",
+     "2610.00815",
+     "2610.00839",
+     "2610.00883",
+     "2610.01058",
+     "2610.01184",
+     "2610.01365",
+     "2610.01367",
+     "2610.01495",
+     "2610.01650"
+    ]
+   },
+   {
+    "cluster": 0,
+    "size": 20,
+    "top_terms": [
+     "backdoor",
+     "reward",
+     "hubinger",
+     "thought",
+     "responses",
+     "deceptive",
+     "train",
+     "don",
+     "helpful",
+     "harmful",
+     "trigger",
+     "likely"
+    ],
+    "representative": [
+     {
+      "id": "2412.14093",
+      "title": "Alignment faking in large language models"
+     },
+     {
+      "id": "2401.05566",
+      "title": "Sleeper Agents: Training Deceptive LLMs that Persist Through Safety Training"
+     },
+     {
+      "id": "2511.18397",
+      "title": "Natural Emergent Misalignment from Reward Hacking in Production RL"
+     },
+     {
+      "id": "1606.06565",
+      "title": "Concrete Problems in AI Safety"
+     }
+    ],
+    "members": [
+     "1606.06565",
+     "1805.00899",
+     "1906.01820",
+     "2105.14111",
+     "2203.02155",
+     "2209.10652",
+     "2212.08073",
+     "2310.01405",
+     "2401.05566",
+     "2405.07667",
+     "2412.14093",
+     "2503.22760",
+     "2506.18032",
+     "2506.21584",
+     "2508.15847",
+     "2510.05169",
+     "2511.18397",
+     "2603.25861",
+     "2610.00348",
+     "2610.00827"
+    ]
+   },
+   {
+    "cluster": 7,
+    "size": 15,
+    "top_terms": [
+     "frontier",
+     "developers",
+     "monitoring",
+     "gemini pro",
+     "evaluations",
+     "dangerous capabilities",
+     "risk management",
+     "gemini",
+     "scheming",
+     "practices",
+     "oversight",
+     "deepmind"
+    ],
+    "representative": [
+     {
+      "id": "2602.21012",
+      "title": "International AI Safety Report 2026"
+     },
+     {
+      "id": "2512.01166",
+      "title": "Evaluating AI Providers' Frontier Safety Frameworks"
+     },
+     {
+      "id": "2307.03718",
+      "title": "Frontier AI Regulation: Managing Emerging Risks to Public Safety"
+     },
+     {
+      "id": "2503.04746",
+      "title": "Emerging Practices in Frontier AI Safety Frameworks"
+     }
+    ],
+    "members": [
+     "2307.03718",
+     "2410.09024",
+     "2410.21572",
+     "2412.04984",
+     "2502.06656",
+     "2503.04746",
+     "2505.01420",
+     "2510.23966",
+     "2511.19863",
+     "2512.01166",
+     "2512.07810",
+     "2602.21012",
+     "2603.01608",
+     "2607.13087",
+     "2607.24758"
+    ]
+   },
+   {
+    "cluster": 5,
+    "size": 12,
+    "top_terms": [
+     "monitor",
+     "monitorability",
+     "monitoring",
+     "cot",
+     "blue team",
+     "monitors",
+     "cot monitoring",
+     "trusted",
+     "trusted monitoring",
+     "greenblatt",
+     "untrusted",
+     "cot monitorability"
+    ],
+    "representative": [
+     {
+      "id": "2505.23575",
+      "title": "CoT Red-Handed: Stress Testing Chain-of-Thought Monitoring"
+     },
+     {
+      "id": "2512.18311",
+      "title": "Monitoring Monitorability"
+     },
+     {
+      "id": "2504.10374",
+      "title": "Ctrl-Z: Controlling AI Agents via Resampling"
+     },
+     {
+      "id": "2312.06942",
+      "title": "AI Control: Improving Safety Despite Intentional Subversion"
+     }
+    ],
+    "members": [
+     "2312.06942",
+     "2504.10374",
+     "2505.23575",
+     "2507.11473",
+     "2510.27378",
+     "2511.02997",
+     "2512.14745",
+     "2512.18311",
+     "2602.22303",
+     "2603.28590",
+     "2603.30036",
+     "2606.11998"
+    ]
+   },
+   {
+    "cluster": 8,
+    "size": 12,
+    "top_terms": [
+     "emergent misalignment",
+     "misalignment",
+     "insecure",
+     "emergent",
+     "betley",
+     "insecure code",
+     "misaligned",
+     "narrow",
+     "misaligned responses",
+     "fine tuning",
+     "mis",
+     "soligo"
+    ],
+    "representative": [
+     {
+      "id": "2506.19823",
+      "title": "Persona Features Control Emergent Misalignment"
+     },
+     {
+      "id": "2506.11618",
+      "title": "Convergent Linear Representations of Emergent Misalignment"
+     },
+     {
+      "id": "2502.17424",
+      "title": "Emergent Misalignment: Narrow finetuning can produce broadly misaligned LLMs"
+     },
+     {
+      "id": "2508.06249",
+      "title": "In-Training Defenses against Emergent Misalignment in Language Models"
+     }
+    ],
+    "members": [
+     "2502.17424",
+     "2506.11618",
+     "2506.19823",
+     "2507.03662",
+     "2508.06249",
+     "2508.17511",
+     "2511.20104",
+     "2605.12798",
+     "2606.20814",
+     "2608.29118",
+     "2609.35291",
+     "2609.39533"
+    ]
+   },
+   {
+    "cluster": 10,
+    "size": 10,
+    "top_terms": [
+     "trpo",
+     "trust region",
+     "reward",
+     "policy optimization",
+     "policy",
+     "primal",
+     "constraint",
+     "algorithm",
+     "constrained",
+     "primal dual",
+     "cpo",
+     "constrained policy"
+    ],
+    "representative": [
+     {
+      "id": "2201.11927",
+      "title": "Constrained Variational Policy Optimization for Safe Reinforcement Learning"
+     },
+     {
+      "id": "2410.01212",
+      "title": "Absolute State-wise Constrained Policy Optimization: High-Probability State-wise Constraints Satisfaction"
+     },
+     {
+      "id": "2606.14415",
+      "title": "CSPO: Constraint-Sensitive Policy Optimization for Safe Reinforcement Learning"
+     },
+     {
+      "id": "2310.03718",
+      "title": "Constraint-Conditioned Policy Optimization for Versatile Safe Reinforcement Learning"
+     }
+    ],
+    "members": [
+     "1706.03741",
+     "2201.11927",
+     "2305.18290",
+     "2308.13140",
+     "2310.03718",
+     "2410.01212",
+     "2504.16417",
+     "2511.00880",
+     "2606.14415",
+     "2610.00715"
+    ]
+   },
+   {
+    "cluster": 3,
+    "size": 9,
+    "top_terms": [
+     "sae",
+     "saes",
+     "sparse autoencoders",
+     "autoencoders",
+     "sparsity",
+     "sparse",
+     "feature",
+     "interpretability",
+     "activations",
+     "features",
+     "gemma",
+     "residual stream"
+    ],
+    "representative": [
+     {
+      "id": "2503.09532",
+      "title": "SAEBench: A Comprehensive Benchmark for Sparse Autoencoders in Language Model Interpretability"
+     },
+     {
+      "id": "2507.15977",
+      "title": "On the transferability of Sparse Autoencoders for interpreting compressed models"
+     },
+     {
+      "id": "2501.19406",
+      "title": "Low-Rank Adapting Models for Sparse Autoencoders"
+     },
+     {
+      "id": "2502.19964",
+      "title": "Do Sparse Autoencoders Generalize? A Case Study of Answerability"
+     }
+    ],
+    "members": [
+     "2309.08600",
+     "2501.19406",
+     "2502.11367",
+     "2502.19964",
+     "2503.09532",
+     "2507.00665",
+     "2507.15977",
+     "2510.02917",
+     "2607.12166"
+    ]
+   },
+   {
+    "cluster": 6,
+    "size": 9,
+    "top_terms": [
+     "weak strong",
+     "student",
+     "strong student",
+     "strong generalization",
+     "weak",
+     "superalignment",
+     "teacher",
+     "weak supervisor",
+     "burns",
+     "supervisor",
+     "weak supervision",
+     "generalization"
+    ],
+    "representative": [
+     {
+      "id": "2312.09390",
+      "title": "Weak-to-Strong Generalization: Eliciting Strong Capabilities With Weak Supervision"
+     },
+     {
+      "id": "2605.05710",
+      "title": "On the Blessing of Pre-training in Weak-to-Strong Generalization"
+     },
+     {
+      "id": "2505.24313",
+      "title": "Weak-to-Strong Generalization via Bregman Bias-Variance Decomposition"
+     },
+     {
+      "id": "2511.14166",
+      "title": "Selective Weak-to-Strong Generalization"
+     }
+    ],
+    "members": [
+     "2312.09390",
+     "2402.03749",
+     "2406.11431",
+     "2505.24313",
+     "2506.19248",
+     "2511.14166",
+     "2605.05710",
+     "2605.25189",
+     "2610.00332"
+    ]
+   },
+   {
+    "cluster": 1,
+    "size": 3,
+    "top_terms": [
+     "vlms",
+     "autonomous driving",
+     "brier",
+     "motion",
+     "stride",
+     "ece",
+     "auroc",
+     "grounding",
+     "onset",
+     "spatial",
+     "driving",
+     "corruptions"
+    ],
+    "representative": [
+     {
+      "id": "2507.10106",
+      "title": "BlueGlass: A Framework for Composite AI Safety"
+     },
+     {
+      "id": "2610.02066",
+      "title": "External Observers May See More Clearly: Cross-Model Span-Level Hallucination Detection in Large Language Models via Hidden State Probing"
+     },
+     {
+      "id": "2610.01531",
+      "title": "Towards Reliable Vision-Language Models for Autonomous Driving"
+     }
+    ],
+    "members": [
+     "2507.10106",
+     "2610.01531",
+     "2610.02066"
+    ]
+   }
+  ]
+ }
+}
