@@ -6,6 +6,8 @@ Stages write to `<DATA_DIR>/profile/` (git-ignored):
     python scripts/profile_dataset.py profile       # per-PDF metadata/structure/content/quality
     python scripts/profile_dataset.py profile --only 2212.08073 1606.06565   # subset
     python scripts/profile_dataset.py arxiv         # arXiv registry metadata (cached, rate-limited)
+    python scripts/profile_dataset.py duplicates    # near-duplicates, versions, quality flags
+    python scripts/profile_dataset.py domain        # topics, terminology, entities, benchmarks
     python scripts/profile_dataset.py all           # every stage implemented so far
 
 Each stage is deterministic for a given dataset, so re-running produces
@@ -18,13 +20,14 @@ import argparse
 import csv
 import json
 import sys
+from collections import Counter
 from datetime import UTC, datetime
 from pathlib import Path
 
 from rag_papers.config import Settings, load_settings
 from rag_papers.profiling import inventory
 
-STAGES = ["inventory", "profile", "arxiv"]
+STAGES = ["inventory", "profile", "arxiv", "duplicates", "domain"]
 
 
 def write_json(path: Path, obj: object) -> None:
@@ -112,6 +115,77 @@ def stage_arxiv(settings: Settings) -> dict:
     write_json(settings.profile_dir / "arxiv_metadata.json", meta)
     print(f"arxiv: {len(meta)}/{len(ids)} IDs resolved, {len(missing)} not found: {missing}")
     return {"resolved": len(meta), "missing": missing}
+
+
+def _load_corpus(settings: Settings) -> tuple[dict, dict, dict]:
+    docs = {}
+    for f in sorted((settings.profile_dir / "documents").glob("*.json")):
+        d = json.loads(f.read_text("utf-8"))
+        docs[d["doc_id"]] = d
+    texts = {i: (settings.profile_dir / "text" / f"{i}.txt").read_text("utf-8") for i in docs}
+    reg_path = settings.profile_dir / "arxiv_metadata.json"
+    registry = json.loads(reg_path.read_text("utf-8")) if reg_path.is_file() else {}
+    return docs, texts, registry
+
+
+def stage_duplicates(settings: Settings) -> dict:
+    from rag_papers.profiling import duplicates as dup
+
+    docs, texts, registry = _load_corpus(settings)
+    titles = {
+        i: (registry.get(i) or {}).get("title") or d["title_heuristic"] or ""
+        for i, d in docs.items()
+    }
+    inv = json.loads((settings.profile_dir / "inventory_summary.json").read_text("utf-8"))
+    result = {
+        "exact_duplicate_groups": inv["exact_duplicate_groups"],
+        "near_duplicate_pairs": dup.pairwise_near_duplicates(texts, titles),
+        "max_overlap_per_doc": dup.max_overlap_per_doc(texts),
+        "boilerplate": dup.boilerplate_report(texts),
+        "same_arxiv_id_multiple_files": [],
+        "quality_flags": {
+            i: f for i, d in docs.items() if (f := dup.quality_flags(d, registry.get(i)))
+        },
+    }
+    ids = [d["doc_id"] for d in docs.values()]
+    result["same_arxiv_id_multiple_files"] = sorted({i for i in ids if ids.count(i) > 1})
+    write_json(settings.profile_dir / "duplicates.json", result)
+    print(
+        f"duplicates: {len(result['near_duplicate_pairs'])} near-duplicate candidate pairs, "
+        f"{len(result['quality_flags'])} documents with quality flags"
+    )
+    return result
+
+
+def stage_domain(settings: Settings) -> dict:
+    from rag_papers.profiling import domain
+
+    docs, texts, registry = _load_corpus(settings)
+    bodies = {i: domain.body_before_references(t) for i, t in texts.items()}
+    titles = {i: (registry.get(i) or {}).get("title") or docs[i]["title_heuristic"] for i in docs}
+    result = {
+        "registry_primary_categories": dict(
+            Counter((registry.get(i) or {}).get("primary_category") for i in docs).most_common()
+        ),
+        "registry_all_categories": dict(
+            Counter(
+                c for i in docs for c in (registry.get(i) or {}).get("categories", [])
+            ).most_common()
+        ),
+        "model_families": domain.doc_frequency(bodies, domain.MODEL_FAMILIES),
+        "organisations": domain.doc_frequency(bodies, domain.ORGANISATIONS),
+        "benchmarks_curated": domain.doc_frequency(bodies, domain.BENCHMARKS),
+        "benchmarks_auto_candidates": domain.candidate_benchmarks(bodies),
+        "methods": domain.doc_frequency(bodies, domain.METHODS),
+        "top_phrases": domain.top_phrases(bodies),
+        "clusters": domain.cluster(bodies, titles),
+    }
+    write_json(settings.profile_dir / "domain.json", result)
+    print(
+        f"domain: k={result['clusters']['chosen_k']} clusters; "
+        f"sizes={[c['size'] for c in result['clusters']['clusters']]}"
+    )
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:

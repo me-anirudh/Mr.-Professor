@@ -486,3 +486,104 @@ Entry template:
   - Full suite: 83 passed. `ruff check` and `ruff format --check`: clean.
   - Full re-profile: 212/212.
 - **Outcome:** Extraction loss is measured for every page of the corpus.
+
+---
+
+## 2026-11-16 — `feat(profiling): add near-duplicate, version, boilerplate and research-domain analysis`
+
+- **Problem:** The task requires the following, without deleting anything:
+  - near-duplicates, versions and preprint-vs-published identification
+  - incomplete, corrupted or poorly extracted documents
+  - research domain, terminology, entities, methods and benchmarks, with
+    inferred categories kept separate from verified metadata
+- **Implementation:**
+  - **`rag_papers.profiling.duplicates`**
+    - Shingle Jaccard and containment over word 5-grams.
+    - Title similarity, using registry titles where available.
+    - Most-overlapping partner per document.
+    - Boilerplate report (8-grams shared by more than 3 documents) and
+      known-template detection.
+    - Per-document `quality_flags`.
+  - **`rag_papers.profiling.domain`**
+    - Curated-pattern document frequencies (verified string presence).
+    - Auto-discovered benchmark candidates.
+    - Top phrases.
+    - Deterministic TF-IDF + KMeans with silhouette-chosen k.
+  - CLI stages `duplicates` and `domain`.
+- **Why containment, not only Jaccard:** a short paper fully contained in a
+  longer one has low Jaccard but containment near 1. Containment is the
+  right signal for versions and extended papers.
+- **Findings (verified by inspecting the matched documents):**
+  - **Exact duplicates:** 0.
+  - **True near-duplicate text:** none.
+    - 181/212 documents share less than 5% of shingles with any other
+      document.
+    - The highest overlap is 0.36 containment: *International AI Safety
+      Report 2025: Second Key Update* vs *International AI Safety Report
+      2026*. These are related editions of a report series with the same
+      lead authors, not duplicates.
+  - **Title-only near-matches:** 3 pairs, all distinct safe-RL papers with
+    similar titles (CVPO, CCPO, CSPO). Two share an author.
+  - **Template boilerplate:** 2506.07736 (RSafe) and 2506.21584 (alignment
+    faking) overlap at 0.30 containment despite unrelated topics. Checking
+    the shared 8-grams showed it is the **NeurIPS paper checklist**, found
+    verbatim in 4 documents. Across the corpus, only 3 documents have more
+    than 5% of their 8-grams shared with more than 3 documents (maximum
+    10.9%).
+  - **Versions:** 13 PDFs are older than arXiv's latest version.
+    Preprint-vs-published cannot be fully established: only 5 journal_refs
+    and 7 DOIs exist in the registry.
+  - **Quality flags:** 45 documents have at least one flag. Counts:
+    - 13 no bibliography heading
+    - 13 older version
+    - 7 no arXiv stamp
+    - 5 non-academic structure
+    - 4 shorter than 8 pages
+    - 1 glyph-fragmented with structured loss (2412.04984)
+    - 1 truncated stream (2610.00839)
+    - 1 image-only page
+    - several math-heavy papers with plausible-word ratio 0.70–0.79 or
+      garbage ratio above 0.002
+  - **Domain clusters:** k=11 by silhouette, but every silhouette is
+    ≤0.035, so topics overlap heavily and clusters must not be used as hard
+    categories. Largest clusters by top terms:
+    - agents/tool use/prompt injection: 56
+    - jailbreaks: 41
+    - privacy/attacks: 25
+    - deception/backdoors/alignment faking: 20
+    - frontier-model governance and dangerous capabilities: 15
+    - CoT monitoring: 12
+    - emergent misalignment: 12
+    - safe RL: 10
+    - sparse autoencoders: 9
+    - weak-to-strong generalisation: 9
+    - autonomous driving/VLMs: 3
+  - **Hyphenation artifact:** the phrase "mod els" occurs in 57 documents.
+    It is a line-end hyphenation artifact ("mod-⏎els"), direct evidence that
+    de-hyphenation is required.
+  - **Auto-discovered benchmark candidates** are mostly noise ("Recent",
+    "For"). The curated list is the reliable signal.
+- **Alternatives considered:**
+  - Embedding-based clustering: rejected for now, because it would
+    pre-empt the Phase 2 embedding choice and add a model download.
+  - LDA: less stable on 212 long documents than TF-IDF + KMeans with a
+    fixed seed.
+  - MinHash LSH: unnecessary at 22,366 pairs, where exact set intersection
+    takes a few minutes.
+- **Files affected:** `src/rag_papers/profiling/duplicates.py`,
+  `src/rag_papers/profiling/domain.py`, `scripts/profile_dataset.py`,
+  `tests/test_duplicates_domain.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - `tests/test_duplicates_domain.py` (8 tests). Covered: Jaccard and
+    containment for identical, partial and disjoint texts; shingle
+    normalisation; text- and title-based pair detection; quality flags,
+    including the older version and truncated stream; boilerplate and
+    template detection; bibliography cut-off; document-frequency semantics;
+    and clustering determinism (same output twice, recovers 3 planted
+    topics).
+  - Full suite: 83 passed. Ruff: clean.
+  - Real runs completed. `duplicates` took about 3.8 min while Docling ran
+    concurrently.
+- **Outcome:** Duplicate and version status, quality outliers and topic
+  structure are established with reproducible outputs.
