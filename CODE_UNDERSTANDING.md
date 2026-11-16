@@ -141,6 +141,33 @@ The package is read-only with respect to the dataset. The CLI is
 Tests use synthetic PDFs built by `tests/conftest.py::make_pdf`. No real
 papers are used in tests.
 
+### Parser comparison (Phase 1 experiment)
+
+- **`scripts/compare_parsers.py`** runs five extractors on an 8-paper sample:
+  pypdf, PyMuPDF `get_text()`, PyMuPDF `sort=True`, pymupdf4llm
+  (Markdown) and Docling (Markdown, OCR off, table structure on).
+  - The sample IDs and the reason for each are in `SAMPLE`; each paper
+    represents one risk factor.
+  - Each extractor gets the same first ≤40 pages.
+  - Outputs go to `data/profile/parser_eval/<parser>/<id>.{txt,md}`, plus
+    `results.json`.
+  - `--parsers` and `--only` restrict the run.
+  - The script is incremental: results merge into the existing
+    `results.json`.
+- **`src/rag_papers/profiling/extraction_eval.py`** holds the
+  parser-agnostic metrics. Ground truth comes from outside the parser under
+  test:
+  - **Outline titles:** heading text recall, Markdown heading recall, and
+    heading order.
+  - **Geometric two-column order** (`column_order_score`): paragraph
+    openings ordered left column then right column from block coordinates,
+    built in `compare_parsers.column_reference`.
+  - **Intrinsic counts:** Markdown tables (GFM header + delimiter row),
+    Docling `<!-- formula-not-decoded -->` placeholders, single-character
+    line ratio, plausible-word ratio, margin-noise lines (matched against
+    the profile's repeating header/footer patterns), bibliography year
+    mentions, and U+FFFD count.
+
 ### Data location policy
 
 - **Source dataset:** outside the repo, read-only, untrusted. Its path comes

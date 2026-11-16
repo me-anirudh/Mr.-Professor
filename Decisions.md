@@ -587,3 +587,55 @@ Entry template:
     concurrently.
 - **Outcome:** Duplicate and version status, quality outliers and topic
   structure are established with reproducible outputs.
+
+---
+
+## 2026-11-16 — `feat(profiling): add sampled PDF parser comparison harness`
+
+- **Problem:** The task requires deeper extraction experiments on
+  representative papers and a comparison of parsing approaches, including
+  Docling. It must measure reading order, headings, equations, tables, page
+  boundaries, header/footer noise and references. Opinions about parsers
+  must be replaced with measurements against parser-independent ground
+  truth.
+- **Implementation:**
+  - `scripts/compare_parsers.py` runs pypdf, PyMuPDF `get_text()`, PyMuPDF
+    `sort=True`, pymupdf4llm (Markdown) and Docling (OCR off, table
+    structure on) on an 8-paper sample.
+    - Each sample paper was chosen from profile statistics for one risk
+      factor: typical single-column paper, most equations, most tables,
+      two-column, glyph-fragmented, Word report, Chrome HTML print, highest
+      garbage ratio.
+    - The first ≤40 pages are used, identically for every parser.
+  - `rag_papers.profiling.extraction_eval` holds the metrics. Ground truth
+    comes from the PDF outline (heading text, Markdown heading and order
+    recall) and from **geometric two-column order** (paragraph openings
+    sorted left column then right column from block coordinates). There are
+    also intrinsic counts: Markdown tables, Docling formula placeholders,
+    one-character lines, plausible words, margin-noise lines, bibliography
+    years and U+FFFD.
+- **Why:**
+  - Outline titles and block geometry are independent of every parser
+    under test, so the comparison is not circular.
+  - Fixed page ranges make character counts and timings comparable.
+- **Alternatives considered:**
+  - Manual reading only: not reproducible.
+  - Comparing parsers against each other (e.g. agreement with pypdf):
+    circular.
+  - GROBID (strong on references and metadata): needs a multi-GB Docker
+    image. Deferred, because the arXiv registry already supplies
+    authoritative metadata.
+  - Docling formula enrichment (a VLM model): impractical on this CPU-only
+    host. Recorded as an open question.
+- **Files affected:** `scripts/compare_parsers.py`,
+  `src/rag_papers/profiling/extraction_eval.py`,
+  `tests/test_extraction_eval.py`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** `tests/test_extraction_eval.py` (9 tests). Covered:
+  heading normalisation with ligatures; heading recall, markup and order;
+  missing-outline handling; GFM table counting including `:--` delimiters;
+  fragmentation and word plausibility; margin noise and bibliography years;
+  formula placeholders; and column-order scoring for correct, swapped and
+  empty references. The full suite and ruff were clean before committing.
+  Experiment results are recorded in the report commit.
+- **Outcome:** A reproducible, extensible parser experiment. Phase 2 can
+  re-run it for any candidate parser.
