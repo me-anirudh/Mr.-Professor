@@ -639,3 +639,62 @@ Entry template:
   Experiment results are recorded in the report commit.
 - **Outcome:** A reproducible, extensible parser experiment. Phase 2 can
   re-run it for any candidate parser.
+
+---
+
+## 2026-11-16 — `feat(profiling): generate dataset reports from profiling outputs`
+
+- **Problem:** The task requires a detailed human report with 13 required
+  sections, plus machine-readable outputs: a JSON metadata manifest, a CSV
+  inventory and an extraction-quality summary. Two constraints apply:
+  - Statistics must be produced by code, not typed in.
+  - Reports must not contain unnecessary copies of the papers.
+- **Implementation:**
+  - `rag_papers.profiling.report` builds the manifest, CSVs and summaries.
+  - `rag_papers.profiling.report_markdown` renders
+    `docs/DATASET_PROFILE.md`.
+  - CLI stage `report`.
+  - Manifest field prefixes encode provenance: `registry_`, `pdf_`,
+    `heuristic_`, `inferred_`.
+  - Abstracts are cut to a 200-character snippet. Output is deterministic
+    (no timestamps, stable order, LF line endings).
+  - Narrative sentences interpolate computed values. Statements from manual
+    page inspection are marked *(inspected)* and name the document and page.
+  - The two-column reading-order comparison only uses sampled documents
+    with ≥20 geometric reference paragraphs.
+  - `domain.cluster()` now returns "skipped" for corpora too small to
+    cluster instead of failing.
+  - `report_markdown.py` is exempted from E501 in `pyproject.toml`, because
+    its long lines are Markdown table labels.
+- **Review corrections before commit** (found by reading the generated
+  report against the data):
+  1. The aggregate "worst column order" initially included DPO, which has
+     only 4 two-column reference paragraphs (0.667). That unfairly penalised
+     native-order parsers, so it is now restricted to ≥20 paragraphs. Native
+     order then scores 0.99 for pypdf, PyMuPDF and Docling, 0.984 for
+     pymupdf4llm, and 0.862 for `sort=True`.
+  2. "Outline titles survive as text in every parser" was false for
+     2412.04984. There, only pypdf keeps all of them; the others recall
+     0.765. The statement was corrected.
+- **Why:** Generating the report makes it reproducible and keeps narrative
+  and numbers consistent after re-runs. Provenance prefixes keep inferred
+  data from being mistaken for metadata.
+- **Alternatives considered:**
+  - A hand-written report: rejected, because it is not reproducible and
+    drifts from the data.
+  - A Jinja template: an extra dependency for a single document.
+- **Files affected:** `src/rag_papers/profiling/report.py`,
+  `src/rag_papers/profiling/report_markdown.py`,
+  `src/rag_papers/profiling/domain.py`, `scripts/profile_dataset.py`,
+  `tests/test_report.py`, `pyproject.toml`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - `tests/test_report.py` (4 tests) runs an end-to-end 9-paper synthetic
+    corpus. It checks ID/SHA/page consistency across manifest, inventory and
+    quality CSV; that registry fields are recorded as missing when absent;
+    that all 13 sections are present; byte-identical regeneration; files
+    under 1 MB; and no body text in any output.
+  - Real-corpus regeneration was diff-identical on a second run.
+  - Full suite: 91 passed. Ruff: clean.
+- **Outcome:** One command regenerates every Phase 1 report from the
+  profiling data.

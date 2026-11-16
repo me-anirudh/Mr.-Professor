@@ -218,6 +218,14 @@ def top_phrases(texts: dict[str, str], n: int = 40) -> list[dict]:
 def cluster(texts: dict[str, str], titles: dict[str, str], k_range=range(6, 15)) -> dict:
     """TF-IDF + KMeans; k chosen by silhouette. Output is *inferred*, not metadata."""
     ids = sorted(texts)
+    k_range = [k for k in k_range if 2 <= k < len(ids)]
+    if not k_range:
+        return {
+            "method": "skipped: too few documents to cluster",
+            "silhouette_by_k": {},
+            "chosen_k": 0,
+            "clusters": [],
+        }
     vec = TfidfVectorizer(
         max_df=0.6,
         min_df=3,

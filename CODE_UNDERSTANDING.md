@@ -168,6 +168,32 @@ papers are used in tests.
     the profile's repeating header/footer patterns), bibliography year
     mentions, and U+FFFD count.
 
+### Reports: `report.py` + `report_markdown.py` (`report` stage)
+
+`write_reports(profile_dir, docs/dataset, docs/DATASET_PROFILE.md)` produces
+all committed reports from the `data/profile/` outputs. Every number is
+computed, and the output is deterministic: no timestamps, stable ordering.
+
+| Committed file | Content |
+|----------------|---------|
+| `docs/DATASET_PROFILE.md` | Human report with 13 sections plus reproduction steps. Narrative interpolates computed values; manual-inspection statements are marked *(inspected)* and name the document and page. |
+| `docs/dataset/manifest.json` | One record per paper. Field prefixes give provenance: `registry_*` (arXiv API), `pdf_*` (read from the file), `heuristic_*`, `inferred_*`. Abstracts are cut to a 200-character snippet. Also carries quality flags. |
+| `docs/dataset/inventory.csv` | Per-file size, SHA-256, type, PDF version, `%%EOF`, opens in PyMuPDF/pypdf, pages, validity, errors. |
+| `docs/dataset/extraction_quality.csv` | Per-document quality, structure and content metrics (38 columns). |
+| `docs/dataset/corpus_summary.json` | Corpus-level aggregates used by the Markdown report. |
+| `docs/dataset/parser_comparison.json` | Raw parser-comparison metrics. |
+| `docs/dataset/domain_summary.json`, `duplicates_summary.json` | Domain analysis and duplicate/boilerplate/quality-flag results. |
+
+`tests/test_report.py` builds a 9-paper synthetic corpus end to end. It
+asserts:
+
+- IDs and SHA-256s are consistent across manifest, inventory and quality
+  CSV.
+- All 13 required sections are present.
+- A second run is byte-identical.
+- Every file is under 1 MB.
+- No body text leaks into any report.
+
 ### Data location policy
 
 - **Source dataset:** outside the repo, read-only, untrusted. Its path comes
@@ -182,7 +208,9 @@ papers are used in tests.
 | `PROJECT_STATE.md` | Persistent memory: current phase, dataset facts, Git status, resume steps, next phase. |
 | `Decisions.md` | Why: one entry per commit. |
 | `CODE_UNDERSTANDING.md` | How the code works (this file). |
-| `ARCHITECTURE.md` | Target design. Placeholder until after dataset profiling. |
+| `ARCHITECTURE.md` | Target design. Contains the dataset-derived requirements from Phase 1; the technology choices are still open. |
+| `docs/DATASET_PROFILE.md` | Generated dataset forensics report (Phase 1). Regenerate it; never edit it by hand. |
+| `docs/dataset/` | Generated machine-readable dataset reports. |
 
 ## 5. Components
 

@@ -54,3 +54,5 @@ ignore = []
 # assert and subprocess are expected in tests and repo tooling.
 "tests/**" = ["S101", "S603", "S607"]
 "scripts/**" = ["S603", "S607"]
+# Report template: long Markdown table labels and sentences are clearer unwrapped.
+"src/rag_papers/profiling/report_markdown.py" = ["E501"]

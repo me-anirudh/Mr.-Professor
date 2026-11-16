@@ -8,6 +8,7 @@ Stages write to `<DATA_DIR>/profile/` (git-ignored):
     python scripts/profile_dataset.py arxiv         # arXiv registry metadata (cached, rate-limited)
     python scripts/profile_dataset.py duplicates    # near-duplicates, versions, quality flags
     python scripts/profile_dataset.py domain        # topics, terminology, entities, benchmarks
+    python scripts/profile_dataset.py report        # docs/DATASET_PROFILE.md + docs/dataset/*
     python scripts/profile_dataset.py all           # every stage implemented so far
 
 Each stage is deterministic for a given dataset, so re-running produces
@@ -27,7 +28,7 @@ from pathlib import Path
 from rag_papers.config import Settings, load_settings
 from rag_papers.profiling import inventory
 
-STAGES = ["inventory", "profile", "arxiv", "duplicates", "domain"]
+STAGES = ["inventory", "profile", "arxiv", "duplicates", "domain", "report"]
 
 
 def write_json(path: Path, obj: object) -> None:
@@ -186,6 +187,20 @@ def stage_domain(settings: Settings) -> dict:
         f"sizes={[c['size'] for c in result['clusters']['clusters']]}"
     )
     return result
+
+
+def stage_report(settings: Settings) -> dict:
+    from rag_papers.config import REPO_ROOT
+    from rag_papers.profiling.report import write_reports
+
+    sizes = write_reports(
+        settings.profile_dir,
+        REPO_ROOT / "docs" / "dataset",
+        REPO_ROOT / "docs" / "DATASET_PROFILE.md",
+    )
+    for path, size in sizes.items():
+        print(f"report: {Path(path).relative_to(REPO_ROOT)} ({size:,} bytes)")
+    return sizes
 
 
 def main(argv: list[str] | None = None) -> int:
