@@ -272,3 +272,78 @@ Entry template:
     - 0 exact-duplicate groups.
 - **Outcome:** File-level ground truth established: 212 readable,
   non-duplicate PDFs.
+
+---
+
+## 2026-11-16 — `feat(profiling): add per-document PDF profiler for metadata, structure, content and extraction quality`
+
+- **Problem:** Architecture choices (parser, OCR, chunking, metadata,
+  citations) need measured per-document evidence. That means metadata
+  availability, section structure, content types and extraction defects for
+  all 212 PDFs, not impressions from a few papers.
+- **Implementation:**
+  - `rag_papers.profiling.pdf_profile.profile_pdf()`: a single span-level
+    PyMuPDF pass per page. It produces a profile JSON and page-marked plain
+    text; field families are listed in `CODE_UNDERSTANDING.md`.
+  - `profile` stage in `scripts/profile_dataset.py`: process-pool parallel,
+    per-document error capture, `--only` subset flag.
+  - The full extracted text goes to git-ignored `data/profile/text/` (23 MB)
+    and is never committed.
+- **Why:**
+  - PyMuPDF is fast (60 s for 212 PDFs) and exposes the font, size, flags,
+    bbox and direction needed to measure structure and quality.
+  - Every heuristic is named as such so it cannot be mistaken for verified
+    metadata.
+- **Calibration against real papers.** Each issue was found by inspecting
+  actual output and fixed before the full run was accepted:
+  1. **Section numbers as separate lines.** In LaTeX PDFs, "1" and
+     "Introduction" are separate lines. Numbered headings and subsections
+     were missed, so bare numbers are now merged with the title on the same
+     baseline.
+  2. **References region.** It ran to the end of the document, giving 252
+     "references" for a paper with 26. It now ends at the next detected
+     heading. Bracketed-label style (`[Nye et al., 2021]`) was added.
+  3. **Captions.** LaTeX often sets "Figure 1" as its own span with no
+     colon. The pattern now accepts end-of-line or a capitalised word,
+     which excludes prose like "Figure 3 shows".
+  4. **Equation numbers.** These are standalone right-aligned `(n)` lines
+     in a non-math font, and are now counted.
+  5. **Ligatures.** Characters like U+FB01 broke heading matching
+     ("speciﬁed"). Headings are now NFKC-normalised.
+  6. **Title block.** Author names on page 1 were detected as headings.
+     Lines before "Abstract" are now skipped.
+  7. **STIX fonts.** STIXGeneral (a body font) matched the math-font
+     pattern and gave a 0.99 math ratio for 3 papers. Only STIX
+     Math/Size/Integral fonts count now; the maximum ratio is 0.12.
+  8. **Glyph-by-glyph text.** 2412.04984 extracts one character per line on
+     56 of 72 pages, giving a plausible-word ratio of 0.14. The new
+     `fragmented_pages` metric makes this measurable.
+  9. **MuPDF warnings.** These went to stderr and are now captured per
+     document (`mupdf_warnings`).
+  10. **Unicode escapes.** The Write tool had converted `\uXXXX` escapes
+      into literal (including private-use) characters. They were rewritten
+      as ASCII escapes and verified by assertions.
+- **Alternatives considered:**
+  - Parsing with pdfplumber/pdfminer: about 10–50× slower, and its
+    character-level output adds no signal needed here.
+  - Running Docling on all 212: hours on CPU. It is reserved for the sampled
+    comparison.
+  - Per-page `find_tables()`: too slow for the full corpus. Table presence is
+    measured by caption counts here; table fidelity goes to the sampled
+    comparison.
+- **Files affected:** `src/rag_papers/profiling/pdf_profile.py`,
+  `scripts/profile_dataset.py`, `tests/test_pdf_profile.py`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - `tests/test_pdf_profile.py` (16 tests). Covered: arXiv stamp, title,
+    abstract and DOI extraction; canonical sections including appendix after
+    the bibliography; numeric reference counting; figure, table and
+    algorithm captions; standalone equation numbers; injection phrases;
+    `digital` vs `mixed` (synthetic image-only page); 10 heading
+    canonicalisations including ligature cases; section-number merging; and
+    fragmented-page detection.
+  - Full suite: 62 passed. `ruff check` and `ruff format`: clean.
+  - Real run: 212/212 profiled, 0 failures. Outliers were spot-checked
+    manually against the PDFs (items 1–8 above).
+- **Outcome:** Reproducible per-document evidence for all 212 PDFs.
+  Aggregation and reporting follow in later commits.

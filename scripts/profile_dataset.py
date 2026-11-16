@@ -3,6 +3,8 @@
 Stages write to `<DATA_DIR>/profile/` (git-ignored):
 
     python scripts/profile_dataset.py inventory     # files, hashes, validity, exact dupes
+    python scripts/profile_dataset.py profile       # per-PDF metadata/structure/content/quality
+    python scripts/profile_dataset.py profile --only 2212.08073 1606.06565   # subset
     python scripts/profile_dataset.py all           # every stage implemented so far
 
 Each stage is deterministic for a given dataset, so re-running produces
@@ -21,7 +23,7 @@ from pathlib import Path
 from rag_papers.config import Settings, load_settings
 from rag_papers.profiling import inventory
 
-STAGES = ["inventory"]
+STAGES = ["inventory", "profile"]
 
 
 def write_json(path: Path, obj: object) -> None:
@@ -54,14 +56,64 @@ def stage_inventory(settings: Settings) -> dict:
     return summary
 
 
+def _profile_one(args: tuple[str, str]) -> tuple[str, dict | None, str | None, str | None]:
+    from rag_papers.profiling.pdf_profile import profile_pdf
+
+    path, doc_id = args
+    try:
+        prof, text = profile_pdf(Path(path), doc_id)
+        return doc_id, prof, text, None
+    except Exception as exc:  # noqa: BLE001 - record and continue
+        return doc_id, None, None, f"{type(exc).__name__}: {exc}"
+
+
+def stage_profile(settings: Settings, only: list[str] | None = None, workers: int = 0) -> dict:
+    from concurrent.futures import ProcessPoolExecutor
+
+    inv_path = settings.profile_dir / "inventory.json"
+    if not inv_path.is_file():
+        stage_inventory(settings)
+    rows = json.loads(inv_path.read_text("utf-8"))
+    jobs = [
+        (str(settings.dataset_dir / r["rel_path"]), r["arxiv_id"] or r["rel_path"])
+        for r in rows
+        if r["is_valid_pdf"] and (not only or r["arxiv_id"] in only)
+    ]
+    doc_dir = settings.profile_dir / "documents"
+    text_dir = settings.profile_dir / "text"
+    doc_dir.mkdir(parents=True, exist_ok=True)
+    text_dir.mkdir(parents=True, exist_ok=True)
+    failures: dict[str, str] = {}
+    done = 0
+    with ProcessPoolExecutor(max_workers=workers or None) as pool:
+        for doc_id, prof, text, err in pool.map(_profile_one, jobs, chunksize=1):
+            safe = doc_id.replace("/", "_")
+            if err:
+                failures[doc_id] = err
+                continue
+            write_json(doc_dir / f"{safe}.json", prof)
+            (text_dir / f"{safe}.txt").write_text(text or "", "utf-8")
+            done += 1
+    result = {"attempted": len(jobs), "succeeded": done, "failed": failures}
+    if not only:
+        write_json(settings.profile_dir / "profile_run.json", result)
+    print(f"profile: {done}/{len(jobs)} documents profiled, {len(failures)} failures -> {doc_dir}")
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("stage", choices=[*STAGES, "all"])
+    parser.add_argument("--only", nargs="*", help="restrict 'profile' to these arXiv IDs")
+    parser.add_argument("--workers", type=int, default=0, help="process pool size (0 = CPUs)")
     args = parser.parse_args(argv)
     settings = load_settings()
     stages = STAGES if args.stage == "all" else [args.stage]
     for stage in stages:
-        globals()[f"stage_{stage}"](settings)
+        if stage == "profile":
+            stage_profile(settings, only=args.only, workers=args.workers)
+        else:
+            globals()[f"stage_{stage}"](settings)
     return 0
 
 

@@ -82,6 +82,54 @@ The package is read-only with respect to the dataset. The CLI is
 |--------|-------|--------|--------------|
 | `inventory.py` | `inventory` | `inventory.json`, `inventory.csv`, `inventory_summary.json` | Walks every file without following symlinks. Records size, SHA-256, magic-byte type (never trusts the extension), PDF header version, `%%EOF` presence, open success in **both** PyMuPDF and pypdf, page count (and any disagreement between the two), encryption, arXiv ID/version parsed from the directory name, and errors. The summary has the extension and type distribution, valid vs invalid counts, size stats, directory organisation (sub-dirs, empty dirs, files per dir, non-arXiv dir names) and exact-duplicate groups by hash. |
 
+| `pdf_profile.py` | `profile` | `documents/<id>.json` (per-doc profile + per-page detail), `text/<id>.txt` (PyMuPDF plain text with `<<<PAGE n>>>` markers), `profile_run.json` | One pass of `page.get_text("dict")` per page, plus image info and vector-drawing counts. Runs in a process pool: about 60 s for the corpus on 22 cores. |
+
+**`pdf_profile.py` fields**
+
+- **Metadata**, with the source noted per field:
+  - PDF Info dictionary: `pdf_meta_*`
+  - arXiv margin stamp: `arxiv_stamp_{id,version,category,date}`
+  - heuristics: `title_heuristic` (largest font on page 1),
+    `abstract_heuristic`, `dois_first_pages`, `venue_signals_page1`,
+    `keywords_line`
+- **Structure:**
+  - PDF outline (`has_outline`, `outline_titles`)
+  - font-based `detected_headings`: a line is a heading if it is larger than
+    the body font, or bold *and* numbered or canonical. Bare section numbers
+    are merged with the title on the same baseline. Title-block lines before
+    "Abstract" are skipped.
+  - `sections_present`, mapped to canonical names by `canonical_section()`
+    after NFKC normalisation, which folds ligatures
+  - `academic_structure`: at least 3 of abstract / introduction /
+    references / conclusion-or-discussion
+  - an appendix counts as present if headed material follows the
+    bibliography
+- **Content:**
+  - caption counts for figures, tables, algorithms and listings
+  - embedded images and vector-drawing ops
+  - math-font character ratio, math Unicode count, numbered display
+    equations
+  - monospace ratio (a proxy for code and prompt transcripts)
+  - footnote pages, URLs, GitHub links
+  - references: style (numeric `[n]`, bracketed label, or author-year
+    counted by hanging indent), estimated entries, pages, and whether
+    content follows
+- **Quality:**
+  - page class: `text`, `image_only` (fewer than 50 chars and at least 50%
+    image coverage), or `blank_or_minimal`
+  - document class: `digital`, `mixed`, `scanned`, or
+    `scanned_with_ocr_layer` (via GlyphLessFont)
+  - garbage glyphs (U+FFFD, private-use and control characters)
+  - ligatures, detached diacritics, line-end hyphenation
+  - plausible-word and English stopword ratios
+  - `fragmented_pages`: more than 50% single-character lines, i.e.
+    glyph-by-glyph text
+  - two-column pages, reading-order backtracks, repeating header/footer
+    lines
+  - captured `mupdf_warnings`
+- **Untrusted content:** `injection_like_phrases` counts prompt-injection
+  or jailbreak strings. They are measured, never acted on.
+
 Tests use synthetic PDFs built by `tests/conftest.py::make_pdf`. No real
 papers are used in tests.
 
