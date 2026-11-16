@@ -347,3 +347,73 @@ Entry template:
     manually against the PDFs (items 1–8 above).
 - **Outcome:** Reproducible per-document evidence for all 212 PDFs.
   Aggregation and reporting follow in later commits.
+
+---
+
+## 2026-11-16 — `feat(profiling): add arXiv registry metadata enrichment`
+
+- **Problem:** PDFs carry incomplete metadata.
+  - PDF Info title: 173/212.
+  - PDF Info author: 175/212, but often a single field and not parsed.
+  - DOIs: 3/212.
+  - Heuristic abstracts: 196/212.
+
+  The task requires verified title, authors, year, DOI, venue and
+  identifiers, recorded as missing rather than guessed. Every document is
+  identified by an arXiv ID (verified in the inventory), and the arXiv
+  registry is the authoritative public source for those IDs.
+- **Implementation:**
+  - `rag_papers.profiling.arxiv_meta`: batched queries (50 IDs per request)
+    to `export.arxiv.org/api/query`, at least 3.1 s apart per arXiv API
+    guidance.
+  - Generic User-Agent; only public arXiv IDs are sent.
+  - Raw Atom responses are cached in `data/profile/arxiv_raw/`, so re-runs
+    are offline and reproducible.
+  - XML is parsed with `defusedxml`, because the response is untrusted
+    input.
+  - New `arxiv` CLI stage writes `data/profile/arxiv_metadata.json`.
+  - `certifi` added to the `profiling` extra.
+- **TLS:** The first request failed with `CERTIFICATE_VERIFY_FAILED`. The
+  python.org Windows build does not consult the Windows certificate store.
+  The fix is an explicit `ssl` context backed by `certifi`'s CA bundle.
+  Certificate verification is **not** disabled.
+- **Results (verified, 212/212 IDs resolved):**
+  - **Titles.** The PDF title heuristic matches the registry title
+    (normalised similarity ≥0.95) for 201/212. The PDF Info title matches
+    for 171/173 that have one.
+  - **Abstracts.** Of 196 heuristic abstracts, 163 match at ≥0.9 and 175 at
+    ≥0.7.
+  - **Versions.** 13 PDFs are an older version than arXiv's latest, and 7
+    PDFs have no arXiv stamp. For at least 2 older-version PDFs
+    (2605.12798, 2610.00392) the *title changed* between versions. That
+    explains the largest title/abstract "mismatches": they are version
+    differences, not extraction errors.
+  - **Categories.** The stamp category equals the registry primary category
+    for all 205 stamped PDFs.
+  - **Publication venue.** DOI is present for 7 papers and journal_ref for
+    5. Venue information mostly appears in the free-text `comment` (114
+    papers), e.g. ICML 16, NeurIPS 10, Workshop 10.
+  - **Dates.** Published years: 2016–2021 (5), 2022 (4), 2023 (10),
+    2024 (18), 2025 (59), 2026 (116). The arXiv-ID year matches the
+    published year for all 212.
+- **Why:** Registry metadata is the verified layer. PDF-extracted fields
+  remain a separate, heuristic layer. Version information directly affects
+  citation correctness: registry metadata describes the *latest* version,
+  while the PDF in the corpus may be older.
+- **Alternatives considered:**
+  - Semantic Scholar or Crossref: better venue and DOI coverage, but a
+    second external dependency. arXiv is the authority for these IDs, so
+    other registries were deferred.
+  - Disabling TLS verification: rejected outright.
+  - Scraping arXiv HTML pages: against the API's intended use.
+- **Files affected:** `src/rag_papers/profiling/arxiv_meta.py`,
+  `tests/test_arxiv_meta.py`, `scripts/profile_dataset.py` (`arxiv` stage),
+  `pyproject.toml`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - `tests/test_arxiv_meta.py` (3 tests). Covered: Atom parsing with
+    whitespace normalisation, skipping error entries, rejection of DTD
+    entities by defusedxml, batching, request spacing, User-Agent header,
+    and full cache reuse with zero network calls on the second run.
+  - The real fetch resolved 212/212 IDs. A re-run is served from the cache.
+- **Outcome:** A verified metadata layer for all 212 papers, plus
+  measurements of how far the PDF-derived metadata can be trusted.

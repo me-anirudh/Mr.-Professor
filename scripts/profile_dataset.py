@@ -5,6 +5,7 @@ Stages write to `<DATA_DIR>/profile/` (git-ignored):
     python scripts/profile_dataset.py inventory     # files, hashes, validity, exact dupes
     python scripts/profile_dataset.py profile       # per-PDF metadata/structure/content/quality
     python scripts/profile_dataset.py profile --only 2212.08073 1606.06565   # subset
+    python scripts/profile_dataset.py arxiv         # arXiv registry metadata (cached, rate-limited)
     python scripts/profile_dataset.py all           # every stage implemented so far
 
 Each stage is deterministic for a given dataset, so re-running produces
@@ -23,7 +24,7 @@ from pathlib import Path
 from rag_papers.config import Settings, load_settings
 from rag_papers.profiling import inventory
 
-STAGES = ["inventory", "profile"]
+STAGES = ["inventory", "profile", "arxiv"]
 
 
 def write_json(path: Path, obj: object) -> None:
@@ -99,6 +100,18 @@ def stage_profile(settings: Settings, only: list[str] | None = None, workers: in
         write_json(settings.profile_dir / "profile_run.json", result)
     print(f"profile: {done}/{len(jobs)} documents profiled, {len(failures)} failures -> {doc_dir}")
     return result
+
+
+def stage_arxiv(settings: Settings) -> dict:
+    from rag_papers.profiling import arxiv_meta
+
+    rows = json.loads((settings.profile_dir / "inventory.json").read_text("utf-8"))
+    ids = sorted({r["arxiv_id"] for r in rows if r["arxiv_id"]})
+    meta = arxiv_meta.fetch_all(ids, settings.profile_dir / "arxiv_raw")
+    missing = [i for i in ids if i not in meta]
+    write_json(settings.profile_dir / "arxiv_metadata.json", meta)
+    print(f"arxiv: {len(meta)}/{len(ids)} IDs resolved, {len(missing)} not found: {missing}")
+    return {"resolved": len(meta), "missing": missing}
 
 
 def main(argv: list[str] | None = None) -> int:

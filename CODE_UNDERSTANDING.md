@@ -84,6 +84,8 @@ The package is read-only with respect to the dataset. The CLI is
 
 | `pdf_profile.py` | `profile` | `documents/<id>.json` (per-doc profile + per-page detail), `text/<id>.txt` (PyMuPDF plain text with `<<<PAGE n>>>` markers), `profile_run.json` | One pass of `page.get_text("dict")` per page, plus image info and vector-drawing counts. Runs in a process pool: about 60 s for the corpus on 22 cores. |
 
+| `arxiv_meta.py` | `arxiv` | `arxiv_metadata.json`, raw Atom responses in `arxiv_raw/` | Fetches registry metadata for every arXiv ID: title, authors, abstract, published/updated dates, latest version, primary and all categories, DOI, journal_ref, comment. Batches of 50, at least 3.1 s apart, User-Agent `rag-papers-dataset-profiler/0.1` (no personal data). Raw responses are cached, so re-runs are offline. XML is parsed with `defusedxml`. TLS uses a verified `certifi` context, because the python.org Windows build doesn't read the OS certificate store. |
+
 **`pdf_profile.py` fields**
 
 - **Metadata**, with the source noted per field:

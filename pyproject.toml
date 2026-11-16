@@ -23,6 +23,7 @@ profiling = [
     "numpy>=2.0",
     "scikit-learn>=1.5",
     "defusedxml>=0.7",
+    "certifi>=2024.2.2",
 ]
 # Heavy layout-aware parser used only in the sampled parser comparison.
 parser-eval = [
