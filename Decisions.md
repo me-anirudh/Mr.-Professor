@@ -223,3 +223,52 @@ Entry template:
   - `ruff check` and `ruff format --check`: clean.
 - **Outcome:** Validated configuration is available to all profiling
   scripts.
+
+---
+
+## 2026-11-16 — `feat(profiling): add dataset file inventory with validity and exact-duplicate checks`
+
+- **Problem:** The real document count, formats, validity and duplicates had
+  to be established from the files themselves, without assuming 212 PDFs.
+- **Implementation:**
+  - `rag_papers.profiling.inventory`: walks all files (not only `*.pdf`).
+    - Detects type from magic bytes.
+    - Computes SHA-256 hashes.
+    - Checks the PDF header version and the `%%EOF` trailer.
+    - Opens every PDF with two independent parsers (PyMuPDF/MuPDF and
+      pypdf) and cross-checks page counts.
+    - Parses arXiv IDs from directory names.
+    - Groups files by hash to find exact duplicates.
+  - `scripts/profile_dataset.py`: staged CLI. This commit adds the
+    `inventory` stage, which writes JSON, CSV and a summary to
+    `data/profile/`.
+- **Why:**
+  - Magic-byte detection catches mislabelled files.
+  - Two parsers distinguish "corrupt file" from "parser bug".
+  - Hashing over all files, not only PDFs, is the only reliable
+    exact-duplicate test.
+- **Alternatives considered:** trusting file extensions, or a single
+  parser. Both were rejected because they can hide corrupted or mislabelled
+  files.
+- **Files affected:** `src/rag_papers/profiling/__init__.py`,
+  `src/rag_papers/profiling/inventory.py`, `scripts/profile_dataset.py`,
+  `tests/conftest.py`, `tests/test_inventory.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - `tests/test_inventory.py` (5 tests, synthetic dataset). Covered: a valid
+    PDF; an exact copy; an arXiv `vN` directory; a `.pdf` with non-PDF bytes;
+    a truncated PDF (no `%%EOF`); a non-arXiv directory with a `.txt`; an
+    empty directory; and a check that discovery does not change any mtime or
+    size.
+  - Real run took 32 s. Results:
+    - 212 files, all `.pdf` by extension and by magic bytes.
+    - 212 valid PDFs; 0 invalid, encrypted or missing `%%EOF`.
+    - 0 page-count disagreements between PyMuPDF and pypdf.
+    - 575,513,658 bytes in total. Smallest file 129,961 B, median
+      1,258,921 B, largest 39,927,761 B.
+    - PDF versions: 1.7 ×148, 1.5 ×60, 1.4 ×2, 1.6 ×2.
+    - 212 directories, each with exactly 1 file and each named by a distinct
+      arXiv ID with no version suffix.
+    - 0 exact-duplicate groups.
+- **Outcome:** File-level ground truth established: 212 readable,
+  non-duplicate PDFs.

@@ -72,6 +72,19 @@ Dependency groups in `pyproject.toml`:
 
 Install for Phase 1 work with `pip install -e ".[dev,profiling]"`.
 
+### Dataset profiling (Phase 1): `src/rag_papers/profiling/`
+
+The package is read-only with respect to the dataset. The CLI is
+`scripts/profile_dataset.py <stage|all>`. Output goes to
+`data/profile/` (git-ignored).
+
+| Module | Stage | Output | What it does |
+|--------|-------|--------|--------------|
+| `inventory.py` | `inventory` | `inventory.json`, `inventory.csv`, `inventory_summary.json` | Walks every file without following symlinks. Records size, SHA-256, magic-byte type (never trusts the extension), PDF header version, `%%EOF` presence, open success in **both** PyMuPDF and pypdf, page count (and any disagreement between the two), encryption, arXiv ID/version parsed from the directory name, and errors. The summary has the extension and type distribution, valid vs invalid counts, size stats, directory organisation (sub-dirs, empty dirs, files per dir, non-arXiv dir names) and exact-duplicate groups by hash. |
+
+Tests use synthetic PDFs built by `tests/conftest.py::make_pdf`. No real
+papers are used in tests.
+
 ### Data location policy
 
 - **Source dataset:** outside the repo, read-only, untrusted. Its path comes
