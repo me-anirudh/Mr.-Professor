@@ -417,3 +417,27 @@ Entry template:
   - The real fetch resolved 212/212 IDs. A re-run is served from the cache.
 - **Outcome:** A verified metadata layer for all 212 papers, plus
   measurements of how far the PDF-derived metadata can be trusted.
+
+---
+
+## 2026-11-16 — `style(profiling): place S310 suppression on the arXiv request line`
+
+- **Problem:** The commit `feat(profiling): add arXiv registry metadata
+  enrichment` was made after running its tests but **without** running
+  `ruff check`. Ruff reports S310 (URL-open audit) on the
+  `urllib.request.Request(...)` line. The `noqa` comment had been placed on
+  the following `opener(...)` line, so the committed code was not
+  lint-clean.
+- **Implementation:** The fixed HTTPS URL is built on its own line and the
+  `# noqa: S310` sits on the `Request(...)` line that triggers the rule. The
+  stale suppression was removed.
+- **Why:** Committed code must pass the documented checks. The process gap
+  is closed by running the full check set (ruff check, ruff format --check,
+  pytest, hygiene) before every commit, not only the unit's tests.
+- **Files affected:** `src/rag_papers/profiling/arxiv_meta.py`,
+  `Decisions.md`.
+- **Tests performed:**
+  - `ruff check .` clean.
+  - `ruff format --check .` clean.
+  - `pytest tests/test_arxiv_meta.py`: 3 passed.
+- **Outcome:** The arXiv client is lint-clean, and behaviour is unchanged.

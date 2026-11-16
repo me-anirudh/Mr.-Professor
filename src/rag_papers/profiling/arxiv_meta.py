@@ -80,16 +80,18 @@ def fetch_batch(ids: list[str], cache_file: Path, opener=_verified_urlopen) -> b
     if cache_file.is_file():
         return cache_file.read_bytes()
     query = urllib.parse.urlencode({"id_list": ",".join(ids), "max_results": len(ids)})
-    req = urllib.request.Request(f"{API_URL}?{query}", headers={"User-Agent": USER_AGENT})
-    with opener(req, timeout=60) as resp:  # noqa: S310 - fixed https endpoint
+    url = f"{API_URL}?{query}"  # fixed https endpoint; only the query string varies
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})  # noqa: S310
+    with opener(req, timeout=60) as resp:
         data = resp.read()
     cache_file.parent.mkdir(parents=True, exist_ok=True)
     cache_file.write_bytes(data)
     return data
 
 
-def fetch_all(ids: list[str], cache_dir: Path, opener=_verified_urlopen,
-              sleep=time.sleep) -> dict[str, dict]:
+def fetch_all(
+    ids: list[str], cache_dir: Path, opener=_verified_urlopen, sleep=time.sleep
+) -> dict[str, dict]:
     ids = sorted(set(ids))
     result: dict[str, dict] = {}
     last_network = 0.0
