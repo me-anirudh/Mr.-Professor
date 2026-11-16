@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-papers"
+version = "0.0.1"
+description = "Retrieval-augmented question answering over a corpus of AI-safety research papers."
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+# Runtime dependencies are intentionally empty in Phase 0.
+# They will be chosen after dataset profiling (see Decisions.md / ARCHITECTURE.md).
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "scripts", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+# assert and subprocess are expected in tests and repo tooling.
+"tests/**" = ["S101", "S603", "S607"]
+"scripts/**" = ["S603", "S607"]

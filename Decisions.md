@@ -73,3 +73,70 @@ Entry template:
   behaved as expected. `git status` confirmed `.venv/` is not listed.
 - **Outcome:** Repository initialised on `main` with safety rails in place
   before any code is committed.
+
+---
+
+## 2026-11-16 — `chore: establish project structure and baseline checks`
+
+- **Problem:** Later phases need a place for code, tests and tooling, plus an
+  automated way to enforce the rule that no secrets, papers or large binaries
+  are ever committed. The technology stack must not be fixed before the
+  dataset has been profiled.
+- **Implementation:**
+  - `pyproject.toml`: package `rag-papers` with a `src/` layout
+    (`src/rag_papers/`) and **no runtime dependencies**. It has a `dev` extra
+    (`pytest`, `ruff`). `requires-python = ">=3.11,<3.13"`. Ruff lint rules:
+    E, F, W, I, B, UP, S (bandit security checks).
+  - `src/rag_papers/__init__.py`: version string only. It has no RAG
+    functionality.
+  - `scripts/check_repo_hygiene.py`: stdlib-only pre-commit check. It
+    inspects the **staged blobs** (`git show :<path>`), not the working tree,
+    and flags:
+    - `.env*` files other than `.env.example`
+    - document, database, index, weight and key-file extensions
+    - files inside env/cache directories
+    - anything under `data/` except its README
+    - files larger than 1 MB
+    - high-confidence secret formats: Anthropic/OpenAI-style keys, AWS key
+      IDs, GitHub and Hugging Face tokens, private-key blocks, and literal
+      `*_API_KEY/SECRET/TOKEN/PASSWORD = <16+ chars>` assignments
+  - `tests/test_smoke.py`: checks that the package imports.
+  - `tests/test_repo_hygiene.py`: 17 tests for the checker, run in throwaway
+    git repos under `tmp_path`, plus 14 parametrised regression cases for the
+    real `.gitignore`.
+  - Local `.venv` (Python 3.11.9), git-ignored.
+- **Why:**
+  - Python is a low-regret default for the data-processing and evaluation
+    layer. The PDF-parsing, embedding and evaluation ecosystems are
+    Python-first. Only the language and tooling are fixed. Frameworks, vector
+    store, models and any frontend remain open until Phase 1/2.
+  - Python 3.11 rather than the also-installed 3.14: many ML/PDF libraries do
+    not yet ship wheels for 3.14. The `<3.13` cap is deliberate and should be
+    revisited once dependencies are chosen.
+  - `src/` layout stops tests from importing the working directory by
+    accident.
+  - The hygiene checker turns operating rule 9 into an executable gate.
+    Scanning staged content catches a secret that was staged and then
+    "fixed" only in the working tree.
+- **Alternatives considered:**
+  - Using `pre-commit` or `detect-secrets`: deferred. They add external
+    dependencies and hook installation. The stdlib script can be wired into a
+    `pre-commit` hook later without rewriting it.
+  - Using `uv` or Poetry: neither is installed, while `pip` + `venv` are.
+    pip avoids an extra tool now. A migration later is cheap.
+  - Pre-creating `backend/`, `frontend/`, `evaluation/`, `deployment/`
+    directories: rejected as speculative. Each will be created by the phase
+    that needs it.
+- **Files affected:** `pyproject.toml`, `src/rag_papers/__init__.py`,
+  `scripts/check_repo_hygiene.py`, `tests/test_smoke.py`,
+  `tests/test_repo_hygiene.py`, `Decisions.md`, `CODE_UNDERSTANDING.md`.
+- **Tests performed:**
+  - `pip install -e ".[dev]"` succeeded (pytest 9.2.0, ruff 0.17.5).
+  - `pytest`: 32 passed.
+  - `ruff check .`: clean.
+  - `ruff format --check .`: clean.
+  - `python scripts/check_repo_hygiene.py` on this repo's index: OK.
+  - Setuptools warned that `README.md` was missing. The README is added in
+    the next commit.
+- **Outcome:** Installable, tested, lint-clean skeleton with an automated
+  secret/dataset guard. No RAG code yet.

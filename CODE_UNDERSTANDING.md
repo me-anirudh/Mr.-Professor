@@ -22,17 +22,42 @@ the papers and cite them.
 | `data/README.md` | Defines `data/` as the git-ignored, reproducible workspace for generated artifacts. |
 | `Decisions.md` | Chronological engineering decision log, one entry per commit. |
 
+## 3. Python project and tooling (implemented)
+
+- **Language/runtime:** Python 3.11 (`requires-python >=3.11,<3.13`). The
+  virtual environment lives in `.venv/` and is git-ignored.
+- **Packaging:** `pyproject.toml` (setuptools, `src/` layout). The package is
+  `rag_papers` in `src/rag_papers/`. It has no runtime dependencies yet.
+- **Dev tools:** the `dev` extra installs `pytest` and `ruff` (lint rules
+  E, F, W, I, B, UP, S; line length 100).
+
+| Path | Purpose |
+|------|---------|
+| `src/rag_papers/__init__.py` | Package marker and `__version__`. No functionality yet. |
+| `scripts/check_repo_hygiene.py` | Pre-commit gate (stdlib only). Reads the **staged** content of every indexed file and exits 1 on any of: `.env*` other than `.env.example`; PDF, database, index, weight or key files; files in env/cache dirs; anything under `data/` except its README; files over 1 MB; high-confidence secret patterns. |
+| `tests/test_smoke.py` | Checks that the package imports. |
+| `tests/test_repo_hygiene.py` | Tests the hygiene checker in temporary git repos, plus regression tests of `.gitignore`. Fake secrets in this file are split into concatenated strings so the scanner doesn't flag the file itself. |
+
+### Standard checks (run before every commit)
+
+```bash
+.venv/Scripts/python -m ruff check .
+.venv/Scripts/python -m ruff format --check .
+.venv/Scripts/python -m pytest
+.venv/Scripts/python scripts/check_repo_hygiene.py   # after staging
+```
+
 ### Data location policy
 
 - **Source dataset:** outside the repo, read-only, untrusted. Its path comes
   from `DATASET_DIR`.
 - **Generated artifacts:** `data/` (git-ignored), or `DATA_DIR`.
 
-## 3. Components
+## 4. Components
 
 | Component | Status |
 |-----------|--------|
-| Technology stack | Not yet decided (after dataset profiling) |
+| Technology stack | Partly decided: Python 3.11 + pip/venv + pytest/ruff. Everything else is decided after dataset profiling |
 | Backend / API | Not yet implemented |
 | Frontend | Not yet implemented (whether one is needed is undecided) |
 | Database / vector store | Not yet implemented |
@@ -44,5 +69,5 @@ the papers and cite them.
 | Generation | Not yet implemented |
 | Citations | Not yet implemented |
 | Evaluation | Not yet implemented |
-| Testing | Not yet implemented |
+| Testing | Infrastructure only: pytest suite covering the package smoke test, the repo-hygiene checker and `.gitignore` rules |
 | Deployment | Not yet implemented |
