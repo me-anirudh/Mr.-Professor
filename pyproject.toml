@@ -8,11 +8,26 @@ version = "0.0.1"
 description = "Retrieval-augmented question answering over a corpus of AI-safety research papers."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
-# Runtime dependencies are intentionally empty in Phase 0.
-# They will be chosen after dataset profiling (see Decisions.md / ARCHITECTURE.md).
-dependencies = []
+# Core runtime dependencies. RAG-stack libraries are added only once chosen
+# (see Decisions.md / ARCHITECTURE.md).
+dependencies = [
+    "python-dotenv>=1.0",
+]
 
 [project.optional-dependencies]
+# Phase 1 dataset profiling / forensic analysis (not the production parser choice).
+profiling = [
+    "pymupdf>=2.1",
+    "pymupdf4llm>=2.1",
+    "pypdf>=7.0",
+    "numpy>=2.0",
+    "scikit-learn>=1.5",
+    "defusedxml>=0.7",
+]
+# Heavy layout-aware parser used only in the sampled parser comparison.
+parser-eval = [
+    "docling>=2.0",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",

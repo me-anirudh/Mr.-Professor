@@ -47,6 +47,31 @@ the papers and cite them.
 .venv/Scripts/python scripts/check_repo_hygiene.py   # after staging
 ```
 
+### Configuration: `src/rag_papers/config.py` (implemented)
+
+`load_settings()` returns a frozen `Settings(dataset_dir, data_dir,
+log_level)`. Values are read from `.env` in the repo root and overridden by
+real environment variables. It raises `SettingsError` in these cases:
+
+- `DATASET_DIR` is unset, a `<placeholder>`, or missing on disk.
+- `DATASET_DIR` is inside the repository.
+- `DATA_DIR` is inside the dataset.
+- `LOG_LEVEL` is invalid.
+
+A relative `DATA_DIR` resolves from the repo root.
+`Settings.profile_dir = data_dir / "profile"` is where Phase 1 profiling
+output goes.
+
+Dependency groups in `pyproject.toml`:
+
+- core: `python-dotenv`
+- `profiling` extra: PyMuPDF, pymupdf4llm, pypdf, numpy, scikit-learn,
+  defusedxml
+- `parser-eval` extra: Docling, used only for the sampled parser comparison
+- `dev` extra: pytest, ruff
+
+Install for Phase 1 work with `pip install -e ".[dev,profiling]"`.
+
 ### Data location policy
 
 - **Source dataset:** outside the repo, read-only, untrusted. Its path comes

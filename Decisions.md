@@ -184,3 +184,42 @@ Entry template:
   - Manual review that no document claims an unimplemented feature works.
 - **Outcome:** Phase 0 complete. The next phase is dataset profiling (see
   `PROJECT_STATE.md`).
+
+---
+
+## 2026-11-16 — `feat(config): add settings loader with dataset path validation`
+
+- **Problem:** Phase 1 scripts need the dataset path. Every script must refuse
+  to run if that path is wrong, if it points into the repo (risking a commit),
+  or if output would be written into the read-only dataset.
+- **Implementation:**
+  - `src/rag_papers/config.py`: `load_settings()` reads `.env` via
+    `python-dotenv`; real environment variables take precedence. It
+    validates `DATASET_DIR` (set, not a placeholder, exists, outside the
+    repo), `DATA_DIR` (resolved from the repo root, not inside the dataset)
+    and `LOG_LEVEL`.
+  - `pyproject.toml`: `python-dotenv` becomes the first core dependency.
+  - New extras: `profiling` (PyMuPDF, pymupdf4llm, pypdf, numpy,
+    scikit-learn, defusedxml) and `parser-eval` (Docling).
+  - A local `.env` was created with the dataset path. It is git-ignored and
+    not committed.
+- **Why:**
+  - Fail-fast validation enforces the read-only dataset policy in code
+    rather than by convention.
+  - Profiling libraries live in an extra because they are analysis tools;
+    the production parser has not been chosen.
+  - Docling is isolated because it pulls in PyTorch and model weights.
+- **Alternatives considered:**
+  - `pydantic-settings`: heavier than needed for three fields.
+  - A hand-written `.env` parser: re-implements quoting and escaping that
+    `python-dotenv` already handles correctly.
+- **Files affected:** `src/rag_papers/config.py`, `tests/test_config.py`,
+  `pyproject.toml`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - `pytest tests/test_config.py`: 9 passed. Covered: valid settings,
+    `.env` vs environment precedence, placeholder and missing paths, dataset
+    inside the repo, `DATA_DIR` inside the dataset, bad log level, and an
+    integration check of the real `.env`.
+  - `ruff check` and `ruff format --check`: clean.
+- **Outcome:** Validated configuration is available to all profiling
+  scripts.
