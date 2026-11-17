@@ -76,7 +76,9 @@ def test_repository_migrations_apply_and_are_idempotent(conn) -> None:
     second = migrate.apply(conn)
     assert second["applied"] == []
     rows = conn.execute("SELECT version FROM schema_migrations ORDER BY 1").fetchall()
-    assert [r[0] for r in rows] == [1, 2]
+    expected = [m.version for m in migrate.discover() if "pg_textsearch" not in m.requires]
+    assert [r[0] for r in rows] == expected  # every migration except the skipped BM25 one
+    assert 3 not in expected
 
 
 def test_modified_applied_migration_is_rejected(conn, tmp_path: Path) -> None:
@@ -171,5 +173,52 @@ def test_embeddings_dimension_matches_settings_and_ann_query_works(conn) -> None
         conn.execute(
             "INSERT INTO chunk_embeddings (chunk_id, model_id, embedding)"
             " SELECT id, 'bad', '[1,2,3]'::vector FROM chunks"
+        )
+    conn.rollback()
+
+
+def test_ingestion_schema_0004(conn) -> None:
+    """0004: source tracking, block provenance, metadata provenance view, nullable title."""
+    migrate.apply(conn)
+    _seed(conn)
+    conn.execute("INSERT INTO documents (arxiv_id) VALUES ('2401.00002')")  # no registry data
+    conn.execute(
+        "INSERT INTO source_files (source_path, sha256, extension, detected_type, status)"
+        " VALUES ('x/paper.pdf', %s, '.pdf', 'pdf', 'processed')",
+        (SHA_A,),
+    )
+    conn.execute(
+        "INSERT INTO blocks (file_sha256, doc_ordinal, page_number, block_type, raw_text,"
+        " text, extractor) VALUES (%s, 0, 1, 'paragraph', 'Reward hack-\ning', 'Reward hacking',"
+        " 'pymupdf-dict')",
+        (SHA_A,),
+    )
+    for source, value in [
+        ("pdf_text", '"Heuristic"'),
+        ("arxiv_registry", '"Registry"'),
+        ("manual", '"Corrected"'),
+    ]:
+        conn.execute(
+            "INSERT INTO document_metadata (arxiv_id, field, source, value, confidence)"
+            " VALUES ('2401.00001', 'title', %s, %s::jsonb, 'high')",
+            (source, value),
+        )
+    row = conn.execute(
+        "SELECT value, source FROM document_metadata_resolved"
+        " WHERE arxiv_id = '2401.00001' AND field = 'title'"
+    ).fetchone()
+    assert row == ("Corrected", "manual")  # manual beats registry beats PDF text
+    conn.execute("DELETE FROM document_metadata WHERE source = 'manual'")
+    row = conn.execute(
+        "SELECT source FROM document_metadata_resolved WHERE field = 'title'"
+    ).fetchone()
+    assert row[0] == "arxiv_registry"
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute("UPDATE source_files SET status = 'weird'")
+    conn.rollback()
+    with pytest.raises(psycopg.errors.CheckViolation):
+        conn.execute(
+            "INSERT INTO document_metadata (arxiv_id, field, source, value, confidence)"
+            " VALUES ('2401.00001', 'favourite_colour', 'manual', '1', 'high')"
         )
     conn.rollback()

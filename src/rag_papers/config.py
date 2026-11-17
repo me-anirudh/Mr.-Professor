@@ -146,8 +146,8 @@ def load_service_settings(
     database_url = (values.get("DATABASE_URL") or "").strip()
     if not database_url or database_url.startswith("<"):
         raise SettingsError("DATABASE_URL is not set (see .env.example)")
-    if not database_url.startswith(("postgresql://", "postgres://")):
-        raise SettingsError("DATABASE_URL must be a postgresql:// URL")
+    if not database_url.startswith(("postgresql://", "postgres://", "pgserver:")):
+        raise SettingsError("DATABASE_URL must be a postgresql:// URL or pgserver:<dir>")
 
     effort = (values.get("GENERATION_EFFORT") or "medium").strip().lower()
     if effort not in _EFFORTS:

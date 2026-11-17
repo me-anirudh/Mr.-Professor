@@ -105,9 +105,10 @@ def apply(conn: psycopg.Connection, directory: Path = MIGRATIONS_DIR) -> dict[st
 
 def main() -> int:
     from rag_papers.config import load_service_settings
+    from rag_papers.db.connection import connect
 
     settings = load_service_settings()
-    with psycopg.connect(settings.database_url) as conn:
+    with connect(settings.database_url) as conn:
         result = apply(conn)
     for name in result["applied"]:
         print(f"applied: {name}")

@@ -256,6 +256,7 @@ transfer stalled on this network.
 | `0001_core_schema.sql` | Tables: `ingestion_runs`, `documents` (verified registry metadata), `document_files` (content-addressed, one active per paper), `pages` (extraction quality gates), `sections` (tree), `chunks` (typed, parent–child, generated English `tsvector` with a GIN index), `conversations`, `messages`, `answer_citations`, `retrieval_traces`. CHECK constraints cover IDs, types and page ranges. |
 | `0002_embeddings.sql` | `vector` extension, `chunk_embeddings(chunk_id, model_id, embedding vector(N))`, and an HNSW cosine index. |
 | `0003_bm25_pg_textsearch.sql` | Optional BM25 index (`USING bm25 … text_config='english'`). Needs pg_textsearch, so it is skipped on pgserver. |
+| `0004_ingestion_pipeline.sql` | Phase 3 additions:<br>• `source_files`: every discovered file, with status `discovered`, `processed`, `unchanged`, `duplicate`, `unsupported`, `failed` or `no_identifier`, plus duplicate_of, attempts and last_error.<br>• `documents.title`/`authors` become nullable: no invented values.<br>• `document_files` gets the parser and chunker versions, config hash and warning count.<br>• `pages` gets `raw_text`, `clean_text`, page class and image coverage.<br>• `blocks`: layout blocks in reading order with raw and normalised text, bbox, extractor, type and section. Chunks point at them via `block_start`/`block_end`.<br>• Chunk types are extended.<br>• `document_metadata`: one row per paper, field and source, with confidence. The `document_metadata_resolved` view picks manual, then registry, then PDF info, then PDF text, then derived. A field with no row is missing.<br>• `ingestion_warnings`: structured warnings from every stage. |
 
 `tests/test_db_schema.py` runs against a real throwaway PostgreSQL using
 `pgserver` (PG 16.2, pgvector 0.6.2). It covers:
@@ -267,6 +268,19 @@ transfer stalled on this network.
 - rollback of a failed migration
 - constraints, the one-active-file rule, cascade deletes and full-text
   search
+
+### Database connection: `src/rag_papers/db/connection.py`
+
+`connect(database_url)` accepts two forms of URL:
+
+- `postgresql://…`: a real server.
+- `pgserver:<dir>`: a local PostgreSQL 16 + pgvector 0.6.2 started from the
+  `pgserver` package. Its data lives in `<dir>`, which resolves relative to
+  the repo, for example the git-ignored `pgserver:./data/pgdb`. The server
+  stops when the process exits and the data persists. This is the
+  development database while Docker can't run on this machine.
+
+`python -m rag_papers.db.migrate` uses this helper.
 
 ### Service configuration (Phase 2): `load_service_settings()` in `config.py`
 
@@ -329,7 +343,7 @@ PROJECT_STATE.md). The compose file is validated statically with
 | Technology stack | **Decided in Phase 2** (ARCHITECTURE.md §4–§5). Python 3.11, FastAPI, PostgreSQL 17 + pgvector + pg_textsearch, bge-small embeddings, Claude Opus 5.5, React SPA |
 | Backend / API | Not yet implemented (designed: ARCHITECTURE.md §12; milestone M6) |
 | Frontend | Not yet implemented (designed: React + TypeScript + Vite, §13; milestone M7) |
-| Database / vector store | **Schema implemented:** migrations 0001–0003 and the runner, tested on pgserver. Data access isn't implemented yet (M1–M3) |
+| Database / vector store | **Schema implemented:** migrations 0001–0003 and the runner, tested on pgserver. Ingestion writes implemented in Phase 3 |
 | Ingestion | Not yet implemented (Phase 1 built read-only profiling only; see `rag_papers.profiling`) |
 | Chunking | Not yet implemented (designed: §8.1; milestone M2) |
 | Embeddings | Not yet implemented. Model selected by benchmark (bge-small-en-v1.5); milestone M3 |

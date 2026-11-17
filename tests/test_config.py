@@ -127,6 +127,7 @@ def test_service_settings_overrides(tmp_path: Path) -> None:
         ({}, "DATABASE_URL is not set"),
         ({"DATABASE_URL": "<postgres url>"}, "DATABASE_URL is not set"),
         ({"DATABASE_URL": "mysql://x"}, "postgresql://"),
+        ({"DATABASE_URL": "sqlite:///x.db"}, "pgserver"),
         ({"DATABASE_URL": DB, "GENERATION_EFFORT": "turbo"}, "GENERATION_EFFORT"),
         ({"DATABASE_URL": DB, "EMBEDDING_DIMENSIONS": "3072"}, "2000"),
         ({"DATABASE_URL": DB, "RETRIEVAL_VECTOR_TOP_K": "abc"}, "integer"),

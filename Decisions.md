@@ -1081,3 +1081,68 @@ Entry template:
     `docs/DATASET_PROFILE.md`.
 - **Outcome:** Phase 2 complete. Next is Phase 3: M0 (environment, needs
   WSL 2) and M1 (extraction and metadata load).
+
+---
+
+## 2026-11-18 — `feat(db): add ingestion tracking, block provenance and metadata provenance schema`
+
+- **Problem:** Phase 3 requires several things the Phase 2 schema didn't
+  cover:
+  - processing status for **every** discovered file, including failed,
+    unsupported and duplicate ones
+  - raw extracted text kept separate from normalised text
+  - provenance from each chunk back to its source content
+  - metadata provenance, with manual corrections
+  - recorded warnings and failures
+  - reprocessing when the parser or chunker version changes
+
+  Docker still cannot run (no WSL), so the pipeline also needs a persistent
+  development database.
+- **Implementation:**
+  - **Migration `0004_ingestion_pipeline.sql`:**
+    - **`source_files`:** a status machine, `duplicate_of`, attempts and
+      last error.
+    - **`documents.title`/`authors` made nullable:** a paper without a
+      registry record keeps NULL rather than an invented value.
+    - **`document_files`:** gains `parser_version`, `chunker_version`,
+      `config_hash`, `processed_at` and `warning_count`.
+    - **`pages`:** gains `raw_text`, `clean_text`, `page_class` and
+      `image_coverage`.
+    - **`blocks`:** layout blocks in reading order, with raw and normalised
+      text, bbox, extractor, type and section.
+    - **`chunks`:** gains `block_start`/`block_end` and `chunker_version`,
+      and the chunk-type set is extended.
+    - **`document_metadata`:** keyed by paper, field and source, with a
+      `document_metadata_resolved` priority view.
+    - **`ingestion_warnings`.**
+  - **`rag_papers.db.connection`:** accepts `pgserver:<dir>` URLs (a
+    persistent local PG 16 + pgvector 0.6.2) as well as `postgresql://`.
+    `load_service_settings()` and `migrate` accept both.
+- **Why:**
+  - **Blocks as the provenance unit.** A chunk references a contiguous
+    block range, and each block has page, bbox, extractor, raw text and
+    normalised text. Every chunk can be traced to exact source text and
+    position, and to how it was cleaned.
+  - **Metadata as provenance rows** rather than overwritten columns. Each
+    value records its source and confidence, and manual corrections win
+    without destroying the extracted values.
+  - **pgserver as the dev database:** the same SQL as production, minus
+    pg_textsearch, which Phase 3 doesn't use.
+- **Alternatives considered:**
+  - JSON files per paper: no transactional idempotency, and harder to
+    query across the corpus.
+  - A key-value metadata table without a source column: loses provenance.
+  - SQLite for development: different SQL dialect, and no pgvector.
+- **Files affected:** `db/migrations/0004_ingestion_pipeline.sql`,
+  `src/rag_papers/db/connection.py`, `src/rag_papers/db/migrate.py`,
+  `src/rag_papers/config.py`, `tests/test_db_schema.py`,
+  `tests/test_config.py`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** 29 passed in `test_db_schema.py` and
+  `test_config.py`.
+  - The new 0004 test covers the source-file status constraint, block
+    insert, a NULL-title document, metadata priority (manual over registry
+    over PDF text, then registry once the manual row is deleted) and
+    rejection of an unknown metadata field.
+  - The migration idempotency test now derives expected versions from the
+    files rather than hard-coding them.
+- **Outcome:** Schema ready for the ingestion pipeline.
