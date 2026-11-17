@@ -335,6 +335,11 @@ def chunk_document(doc: ExtractedDocument, cfg: ChunkConfig, count: TokenCounter
         ):
             if len(units) == 1 and key in units[0].meta:
                 meta[key] = units[0].meta[key]
+        # Blocks only partly contained here (a split piece packed with other units), so a
+        # provenance check knows not to expect their full text in this chunk.
+        partial = sorted({b for u in units if "split_part" in u.meta for b in u.blocks})
+        if partial:
+            meta["partial_blocks"] = partial
         if any(u.meta.get("equations") for u in units):
             meta["equations"] = sum(u.meta.get("equations", 0) for u in units)
         c = Chunk(

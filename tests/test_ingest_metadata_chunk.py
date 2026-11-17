@@ -126,6 +126,14 @@ def test_long_paragraph_split_with_overlap(doc, counter) -> None:
         and c.metadata.get("split_parts", 1) > 1
     ]
     assert len(parts) >= 3 and all(c.token_count <= 160 for c in parts)
+    by_ord = {b.doc_ordinal: b for b in doc.blocks}
+    for c in doc.chunks:  # a block whose text is not wholly here must be marked partial
+        if c.chunk_type == "parent":
+            continue
+        for o in c.metadata["block_ordinals"]:
+            if by_ord[o].text not in c.text:
+                assert o in c.metadata.get("partial_blocks", []), (c.ordinal, o)
+    assert any(target.doc_ordinal in c.metadata.get("partial_blocks", []) for c in parts)
     for a, b in zip(parts, parts[1:], strict=False):  # 1 sentence of overlap
         assert a.text.split(". ")[-1].rstrip(".") in b.text
 

@@ -210,3 +210,22 @@ def test_corrupted_pdf_raises_extraction_error(tmp_path: Path) -> None:
     src = next(f for f in discover(tmp_path))
     with pytest.raises(ex.ExtractionError):
         ex.extract_pdf(src, load_ingest_config())
+
+
+def test_bare_page_numbers_near_margin_are_margins() -> None:
+    from rag_papers.ingest.classify import classify_blocks
+    from rag_papers.ingest.models import Block, ExtractedDocument, PageInfo, SourceFile
+
+    src = SourceFile("x.pdf", "x.pdf", "pdf", "pdf", 1, "h", None, "discovered")
+    pages = [
+        PageInfo(i, 600, 800, "pymupdf-dict", 100, 100, 0, 0, 0, "text", True, "") for i in (1, 2)
+    ]
+    blocks = [
+        Block(1, "Body text of the paper. " * 5, bbox=(50, 300, 550, 400), font_size=10),
+        Block(1, "22", bbox=(295, 715, 305, 725), font_size=10),  # 89-91 % of the height
+        Block(2, "23", bbox=(295, 70, 305, 80), font_size=10),  # 9-10 %
+        Block(2, "42", bbox=(295, 400, 305, 410), font_size=10),  # mid-page: not a margin
+    ]
+    doc = ExtractedDocument(src, 2, "digital", pages, blocks, [], {})
+    classify_blocks(doc)
+    assert [b.block_type for b in blocks] == ["paragraph", "margin", "margin", "paragraph"]

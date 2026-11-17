@@ -1496,3 +1496,42 @@ Entry template:
   - The config tests still pass; the overlap behaviour itself is tested
     with an explicit `overlap_sentences=1` config.
 - **Outcome:** Chunking defaults are backed by measurement.
+
+## 2026-11-18 — `fix(ingest): classify near-margin page numbers and record partially included blocks`
+
+- **Context:** a corpus-wide provenance audit of the first full run
+  (28,016 child chunks) found two defects:
+  1. **Page numbers missed.** Bare page numbers in 57 papers sit at
+     8–12% of the page height, just outside the 8% margin zone. They
+     were kept as paragraph or reference blocks (360 bottom, 154 top,
+     48 in reference lists) and ended up in chunk text ("… 22").
+  2. **Unrecorded partial blocks.** 193 chunks listed a source block
+     whose full text was not in the chunk. The cause was a split piece
+     packed together with other units: `split_part` was only recorded
+     for single-unit chunks.
+- **Decision:**
+  - Bare page numbers (`PAGE_NUMBER` pattern only) are now margins
+    within a 12% zone (`PAGE_NUMBER_ZONE`). Running-header detection
+    keeps its 8% zone, so ordinary short text near the edge is not
+    affected.
+  - Every chunk that contains a split piece records
+    `metadata.partial_blocks`, the ordinals of blocks only partly
+    included.
+  - `PARSER_VERSION` and `CHUNKER_VERSION` are bumped to 1.0.1, so the
+    next run reprocesses every document.
+- **Alternatives considered:** requiring the number to repeat across
+  pages. This was rejected because one-page or alternating layouts
+  would still leak numbers. The bare-number pattern is narrow enough on
+  its own.
+- **Files affected:** `src/rag_papers/ingest/classify.py`,
+  `src/rag_papers/ingest/chunk.py`, `src/rag_papers/ingest/config.py`,
+  `tests/test_ingest_processing.py`,
+  `tests/test_ingest_metadata_chunk.py`, `Decisions.md`.
+- **Tests performed:**
+  - A new test for page numbers at 9–10% and 89–91% of the height
+    (plus a mid-page number that must stay a paragraph).
+  - The split-paragraph test now asserts that every block whose text is
+    not wholly in a chunk is listed in `partial_blocks`.
+  - Full suite: 148 passed.
+- **Outcome:** both audit defects are fixed in code. A corpus re-run and
+  re-audit follow.

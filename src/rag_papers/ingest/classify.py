@@ -20,6 +20,7 @@ from rag_papers.profiling.pdf_profile import (
 )
 
 MARGIN_ZONE = 0.08
+PAGE_NUMBER_ZONE = 0.12
 PAGE_NUMBER = re.compile(r"^(?:page\s*)?[ivxlc\d]{1,5}(?:\s*(?:of|/)\s*\d{1,5})?$", re.I)
 
 
@@ -63,6 +64,11 @@ def classify_blocks(doc: ExtractedDocument) -> dict:
         in_margin = b.bbox is not None and (
             b.bbox[3] < MARGIN_ZONE * h or b.bbox[1] > (1 - MARGIN_ZONE) * h
         )
+        # Bare page numbers sit slightly further from the edge than running headers
+        # (corpus audit: 57 papers had them at 8-12 % of page height).
+        near_margin = b.bbox is not None and (
+            b.bbox[3] < PAGE_NUMBER_ZONE * h or b.bbox[1] > (1 - PAGE_NUMBER_ZONE) * h
+        )
         new_type, reason = None, None
         if not text:
             new_type = "empty"
@@ -70,7 +76,7 @@ def classify_blocks(doc: ExtractedDocument) -> dict:
             new_type = "arxiv_stamp"
         elif in_margin and _margin_key(text) in repeating:
             new_type, reason = "margin", "repeating_header_footer"
-        elif in_margin and PAGE_NUMBER.match(text):
+        elif near_margin and PAGE_NUMBER.match(text):
             new_type, reason = "margin", "page_number"
         elif (
             prev is not None
