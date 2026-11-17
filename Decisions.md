@@ -995,3 +995,89 @@ Entry template:
 - **Outcome:** Model choices backed by reproducible measurements on the
   target hardware. Reranking was demoted from core to experiment; the
   hybrid default is provisional.
+
+---
+
+## 2026-11-18 — `docs(architecture): document phase 2 architecture, technology decisions and roadmap`
+
+- **Problem:** Phase 2 must deliver a complete, justified architecture.
+  That means a system design covering 21 components, a technology record
+  for each major choice, data models, interfaces, an API, frontend,
+  evaluation, security and deployment design, a classification of
+  advanced-RAG techniques, and an implementation roadmap. Every part must
+  be grounded in the Phase 1 dataset findings and the Phase 2 measurements.
+- **Implementation:**
+  - **`ARCHITECTURE.md` rewritten:**
+    - **Environment (§1):** CPU-only, 15.5 GB RAM, Docker blocked by
+      missing WSL, HuggingFace Xet stall.
+    - **Requirements (§2):** DR-1…DR-14, unchanged from Phase 1.
+    - **Overview (§3):** Mermaid flow and ASCII diagrams, plus a
+      responsibility table for all 21 requested components with planned
+      owner module and milestone.
+    - **Stack (§4).**
+    - **Decision records (§5),** each with purpose, reasons, alternatives,
+      trade-offs, limits, tests and replacement triggers: backend,
+      orchestration, parsing, metadata, embeddings, pgvector, BM25, LLM,
+      reranker, frontend, evaluation.
+    - **Design sections (§6–§15):** ingestion, storage with ER diagram,
+      retrieval, the technique classification, generation and citations
+      via Claude `search_result` blocks, conversations, API, frontend,
+      evaluation, security, logging, monitoring and deployment.
+    - **Interfaces (§16):** typed Protocols.
+    - **Limitations (§17).**
+    - **Roadmap (§18):** M0–M8 with dependencies, deliverables, acceptance
+      criteria and risks.
+  - **`PROJECT_STATE.md`:** Phase 2 complete, environment findings, the
+    owner-visible trade-offs, blockers and the exact Phase 3 handoff.
+  - **`README.md`:** status, the selected stack, and the DB and benchmark
+    commands.
+- **Key decisions recorded (evidence in ARCHITECTURE.md §5):**
+  1. **No RAG framework.** A custom typed pipeline, because the quality
+     gates, version-aware citations and per-stage traces are
+     project-specific.
+  2. **Parsing.** PyMuPDF plain text with a per-page gate and pypdf
+     fallback; tables via `find_tables` on caption pages only. Docling
+     stays a table experiment because it costs too much CPU and drops
+     equations. AGPL implications are noted.
+  3. **Retrieval.** pgvector (mandated) with HNSW, plus pg_textsearch BM25
+     in the same Postgres, falling back to built-in full-text search.
+  4. **Embeddings.** bge-small by the pre-registered rule. Qwen3-0.6B is
+     the documented replacement candidate.
+  5. **Hybrid and reranking.** Hybrid is provisional, behind a gold-set
+     gate; reranking is an experiment.
+  6. **Generation.** Claude Opus 5.5 (`claude-opus-5-5`, the default
+     model) with `search_result` blocks and native citations, verified
+     deterministically on every answer.
+     - Effort is set explicitly; refusal fallbacks are enabled for this
+       attack-heavy corpus.
+     - Answers stay free text, because JSON-only output suppresses
+       citations.
+     - Cost is estimated at about $0.048 per answer, an arithmetic
+       estimate rather than a measurement.
+     - A cheaper model is left to the owner as configuration.
+  7. **Security.** The model is given no tools; retrieved text is data
+     only; the database is bound to loopback; there are no secrets in
+     settings.
+- **Claims removed or corrected during review before commit:**
+  - An unverified claim that arctic-embed v2 requires `trust_remote_code`
+    was removed.
+  - "Hybrid complements BM25" was changed to "provisional", because the
+    measurements didn't support it.
+  - "ts_rank_cd lacks IDF saturation" was made precise: it uses no
+    corpus statistics at all.
+  - The Qwen3 throughput was updated from a 32-chunk spot check
+    (0.44/s, ≈ 8 h) to the full-run figure (0.37/s, ≈ 9.8 h).
+- **Alternatives considered:** per-section, within each record in §5.
+- **Files affected:** `ARCHITECTURE.md`, `PROJECT_STATE.md`, `README.md`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - Full suite: 117 passed. `ruff check` and `ruff format --check`:
+    clean. Note that ruff formats Python code blocks inside Markdown in
+    this version; it reflowed the §16 interface block without changing
+    its content.
+  - `docker compose config` passes.
+  - Manual review of every quantitative claim in ARCHITECTURE.md against
+    `docs/experiments/RETRIEVAL_BENCHMARK.md` and
+    `docs/DATASET_PROFILE.md`.
+- **Outcome:** Phase 2 complete. Next is Phase 3: M0 (environment, needs
+  WSL 2) and M1 (extraction and metadata load).

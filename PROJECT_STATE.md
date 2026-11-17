@@ -3,7 +3,7 @@
 Persistent project memory. Read this first when resuming work. It is updated
 at every major milestone and at the end of every phase.
 
-_Last updated: 2026-11-16, end of Phase 1._
+_Last updated: 2026-11-17, end of Phase 2._
 
 ## Objective
 
@@ -15,8 +15,10 @@ evaluated.
 
 - **Phase 0 (foundation): complete.**
 - **Phase 1 (dataset intelligence and forensic analysis): complete.**
-- **Next: Phase 2, architecture and technology selection.** This is the
-  first phase that may write ingestion code.
+- **Phase 2 (architecture and technology selection): complete.**
+- **Next: Phase 3, implementation of milestones M0–M1** (environment, then
+  extraction and metadata loading), following the `ARCHITECTURE.md` §18
+  roadmap.
 
 ## Dataset: verified findings
 
@@ -93,118 +95,155 @@ Sample: 8 papers, first ≤40 pages each.
   misalignment; safe RL; SAEs; weak-to-strong generalisation.
 - Clusters overlap heavily (silhouette ≤0.035).
 
-## Architecture
+## Architecture (Phase 2, details in ARCHITECTURE.md)
 
-Requirements DR-1 to DR-14 are in `ARCHITECTURE.md` §2. No technology has
-been selected.
+| Layer | Selected | Evidence |
+|-------|----------|----------|
+| Backend / API | Python 3.11, FastAPI (M6) | Single-language stack; async SSE |
+| Orchestration | Custom typed pipeline; no LangChain or LlamaIndex | Custom quality gates and citations; per-stage traces |
+| Parsing | PyMuPDF plain text, a per-page quality gate with pypdf fallback, PyMuPDF `find_tables` on caption pages; no OCR | Phase 1 |
+| Database | PostgreSQL 17 + pgvector 0.8.7 (HNSW, cosine) | Mandated; one transactional store |
+| Lexical | pg_textsearch 1.5.1 BM25 (built-in FTS fallback) | Strongest silver retriever (mean MRR@10 0.939) |
+| Embeddings | `BAAI/bge-small-en-v1.5` (384-d, local CPU) | Pre-registered rule; ties bge-base at 2.4× the speed |
+| Fusion | RRF k=60, BM25 + vector; **provisional** | On silver, hybrid (0.915) is below BM25 (0.939); the M4 gold gate decides |
+| Reranker | **Off by default** (experiment) | MiniLM lowered silver MRR and took 2.2 s/query; no candidate met the rule |
+| LLM | Claude Opus 5.5 (`claude-opus-5-5`) via the Anthropic SDK; `search_result` blocks plus native citations, streaming, refusal fallbacks | Official docs; about $0.048 per answer (estimate) |
+| Frontend | React + TypeScript + Vite SPA (M7) | Citation-centric UI |
+| Evaluation | Custom harness: silver (424 queries) plus gold (≥80, M4), structural citation checks, LLM judge | |
+| Deployment | Docker Compose, single node, loopback | `deploy/` |
+
+## Environment findings (2026-11-17)
+
+- **Hardware:** Intel Core Ultra 7 155H (16 cores / 22 threads), 15.5 GB
+  RAM, Intel Arc iGPU (no CUDA).
+- **PyTorch:** CPU-only. Measured throughput on 250-word chunks: bge-small
+  about 6.5 chunks/s, bge-base about 2.7 chunks/s, Qwen3-Embedding-0.6B
+  0.37 chunks/s (benchmark run; 608 ms per query). Thread count barely changes these. bfloat16 weights are
+  slower than float32 on this CPU, so load models with
+  `model_kwargs={"dtype": torch.float32}`.
+- **Docker:** Docker Desktop is installed, but **WSL is not installed**, so
+  no Linux containers can run (see Blockers).
+- **PostgreSQL:** not installed natively. Tests use `pgserver` (pip; PG 16.2
+  + pgvector 0.6.2).
+- **HuggingFace:** downloads must set `HF_HUB_DISABLE_XET=1`. The Xet
+  transfer stalled on this network; plain HTTPS runs at about 1–2 MB/s.
+  Models are cached in `~/.cache/huggingface`.
 
 ## Completed work
 
-- **Phase 0:** repository, `.gitignore` and `.gitattributes`,
-  `.env.example`, hygiene checker, docs.
-- **Phase 1:**
-  - **Config:** `config.py`, a settings loader with read-only dataset
-    enforcement.
-  - **Profiling package `rag_papers.profiling`:** `inventory`,
-    `pdf_profile`, `arxiv_meta`, `duplicates`, `domain`,
-    `extraction_eval`, `report` and `report_markdown`.
-  - **CLIs:** `scripts/profile_dataset.py` (stages `inventory`, `profile`,
-    `arxiv`, `duplicates`, `domain`, `report`, `all`) and
-    `scripts/compare_parsers.py`.
-  - **Reports:** `docs/DATASET_PROFILE.md` and `docs/dataset/*` (manifest,
-    CSVs, summaries).
-  - **Requirements:** `ARCHITECTURE.md` updated with the dataset-derived
-    requirements.
-  - **Tests:** 91 passing, all on synthetic PDFs, plus integrity checks of
-    the committed reports against the dataset.
+- **Phase 0:** repository, hygiene checker, docs.
+- **Phase 1:** read-only profiling package and reports (`docs/DATASET_PROFILE.md`,
+  `docs/dataset/`).
+- **Phase 2:**
+  - `ARCHITECTURE.md`: system design, technology records, data model, APIs,
+    evaluation, security, deployment and the M0–M8 roadmap.
+  - `docs/experiments/RETRIEVAL_BENCHMARK.md`: measured embedding and
+    reranker selection, with selection rules fixed before the results were
+    seen.
+  - `db/migrations/0001–0003` + `rag_papers.db.migrate`: tested on real
+    Postgres (pgserver).
+  - `load_service_settings()`: validated configuration with no secrets.
+    `.env.example` rewritten.
+  - `deploy/`: Docker Compose and the Postgres image (pgvector +
+    pg_textsearch), statically validated only.
+  - `rag_papers.evaluation.metrics`: Recall@k, MRR and RRF, tested.
 
-## Key decisions (details in Decisions.md)
+## Key decisions (details in Decisions.md and ARCHITECTURE.md §5)
 
-1. The dataset is read-only and outside the repo. `load_settings()` refuses
-   unsafe paths.
-2. Metadata has two layers. The verified layer is the arXiv registry
-   (cached and rate-limited; `defusedxml`; certifi-verified TLS). The
-   extracted/heuristic layer comes from the PDF and is labelled as such.
-3. Parser claims are measured against parser-independent ground truth
-   (outline titles, block geometry).
-4. Reports are generated, never hand-edited, and contain no full text.
-5. Profiling tools are in optional extras (`profiling`, `parser-eval`).
-   They are not production choices.
+1. The dataset is read-only and outside the repo. Metadata has two layers
+   (registry verified vs PDF extracted).
+2. There is no RAG framework; the stages sit behind typed `Protocol`s
+   (ARCHITECTURE.md §16).
+3. The model-selection rules were fixed before measurement:
+   - **Embedding:** bge-small is selected.
+   - **Reranking:** demoted to an experiment.
+   - **Hybrid:** kept as provisional, behind a gold-set gate.
+4. Citations come from Claude `search_result` blocks. Each citation maps
+   deterministically to a chunk, version, page and section, and is verified
+   on every answer.
+5. Secrets never pass through settings objects. The database is bound to
+   loopback only, and the model has no tools, which blunts injection from
+   untrusted paper text.
 
 ## Git status
 
 - Branch `main`. No remote is configured, and nothing has been pushed.
 - Repo-local identity: `Aasthik`.
-- Phase 1 commits (oldest first):
-  1. `feat(config): add settings loader with dataset path validation`
-  2. `feat(profiling): add dataset file inventory with validity and exact-duplicate checks`
-  3. `feat(profiling): add per-document PDF profiler for metadata, structure, content and extraction quality`
-  4. `feat(profiling): add arXiv registry metadata enrichment`
-  5. `style(profiling): place S310 suppression on the arXiv request line`
-  6. `feat(profiling): measure structured-extraction text loss per page`
-  7. `feat(profiling): add near-duplicate, version, boilerplate and research-domain analysis`
-  8. `feat(profiling): add sampled PDF parser comparison harness`
-  9. `feat(profiling): generate dataset reports from profiling outputs`
-  10. `docs: add dataset profile report and phase 1 findings` (the commit
-      that adds this file's current version)
-- After commit 10 the working tree is expected to be clean. Always verify
+- Phase 2 commits (oldest first):
+  1. `build(deploy): add PostgreSQL 17 + pgvector + pg_textsearch compose scaffolding`
+  2. `feat(db): add pgvector schema migrations, migration runner and service settings`
+  3. `feat(eval): add retrieval metrics and model-selection benchmark`
+  4. `docs(architecture): document phase 2 architecture, technology decisions and roadmap`
+     (the commit that adds this file's current version)
+- After commit 4 the working tree is expected to be clean. Always verify
   with `git status`.
 
-## Environment
+## Blockers (need the owner)
 
-| Tool | Version / note |
-|------|----------------|
-| OS | Windows 11 Home; 22 CPU cores, no GPU, 15.5 GB RAM |
-| Python | 3.11.9 in `.venv`. Use `py -3.11` or `.venv/Scripts/python`; bare `python` is a Store stub. |
-| Key packages | pymupdf 2.1, pymupdf4llm 2.1, pypdf 7.1, scikit-learn 1.9, docling 2.150.1 (+ torch 2.15 CPU), pytest 9.2, ruff 0.17 |
-| Network | The arXiv API (`export.arxiv.org`) is reached over TLS with the certifi bundle. Responses are cached in `data/profile/arxiv_raw/`. |
-| Console | Set `PYTHONIOENCODING=utf-8` when printing paper text in Git Bash (cp1252 default). |
+1. **WSL 2 for Docker.** Run `wsl --install` (needs admin and a reboot),
+   then start Docker Desktop. Without it, the Postgres image (pgvector
+   0.8.7 + pg_textsearch) can't be built or run. Migration 0003 and HNSW
+   iterative scans stay untested, and milestone M0 can't complete.
+2. **Anthropic credentials.** Generation (M5) needs `ANTHROPIC_API_KEY` in
+   `.env` or an `ant auth login` profile. Nothing is configured, and it is
+   never committed.
+3. **Model cost choice (optional).** The default is Claude Opus 5.5. A
+   cheaper model (Sonnet 5.5 or Haiku 5.5) is a one-line configuration
+   change, but whether to use one is the owner's decision.
 
 ## Outstanding issues
 
-- **Profiler blind spot:** heading, font and structure statistics come from
-  MuPDF `dict` output, so they are blind to 2412.04984's lost pages. Page
-  character counts use plain text.
-- **Untested Docling options:** Docling formula enrichment and OCR models
-  were not evaluated (CPU-only host).
-- **Docling timings are contaminated:** concurrent profiling jobs inflated
-  the times for 2610.00327 and 2610.01995. They are directional only.
-- **Licence:** PyMuPDF is AGPL. This must be considered in Phase 2 if it is
-  shipped.
+- **Silver-set bias:** the silver labels favour lexical retrieval, so the
+  hybrid and reranker conclusions are provisional until the gold set
+  (M4).
+- **Owner-visible trade-off:** Qwen3-Embedding-0.6B is the best dense
+  model measured (hybrid mean MRR@10 0.938 vs bge-small's 0.915, and it
+  beats BM25 on title queries). It failed the pre-registered cost rule on
+  this CPU (about 9.8 h to embed, 608 ms per query). It is the first
+  replacement candidate if the M4 gold set shows dense retrieval is the
+  bottleneck.
+- **Both rerankers hurt quality:** MiniLM and bge-reranker-base lowered
+  silver MRR and took 2.2 s and 13.3 s per query, so reranking is off by
+  default.
+- **PyMuPDF licence:** it is AGPL-3.0, which is acceptable for private use.
+  Replace it with pypdfium2 + pypdf if the system is ever distributed or
+  served to third parties.
+- **Carried over from Phase 1:** the profiler's structural statistics are
+  blind to 2412.04984's lost pages, and the Docling timings were
+  contaminated by concurrent jobs.
 - **No automatic pre-commit hook:** run the checks manually.
-- **Unresolved data limits:** publisher and keyword metadata are largely
-  unavailable from the sources used; preprint-vs-published status cannot be
-  verified for most papers.
 
 ## How to resume (exact steps)
 
 ```bash
 cd C:/Users/aasth/RAG
-git status && git log --oneline | head -12     # clean tree; latest commit is the Phase 1 docs commit
-.venv/Scripts/python -m pip install -e ".[dev,profiling]"   # add ,parser-eval only if re-running Docling
-.venv/Scripts/python -m pytest                  # expect 91 passed
-# .env must exist with DATASET_DIR (see the path above); copy from .env.example if missing
-.venv/Scripts/python scripts/profile_dataset.py all   # regenerates data/profile + docs (≈5–10 min)
-git status                                      # docs/ should be unchanged (deterministic)
+git status && git log --oneline | head -6       # clean tree; latest = phase 2 docs commit
+.venv/Scripts/python -m pip install -e ".[dev,profiling]"
+.venv/Scripts/python -m pytest                   # expect all tests passing (pgserver-backed DB tests included)
+# Optional, to re-run the model benchmark (≈ 1–2 h on this CPU):
+#   pip install -e ".[retrieval-eval]"; set HF_HUB_DISABLE_XET=1; see README "Retrieval benchmark"
 ```
 
-Read, in order: `PROJECT_STATE.md` → `docs/DATASET_PROFILE.md` →
-`ARCHITECTURE.md` §2 → `Decisions.md` → `CODE_UNDERSTANDING.md`.
+Read, in order: `PROJECT_STATE.md` → `ARCHITECTURE.md` (§3–§10, §16, §18) →
+`docs/experiments/RETRIEVAL_BENCHMARK.md` → `docs/DATASET_PROFILE.md` →
+`Decisions.md` → `CODE_UNDERSTANDING.md`.
 
-## Next phase: Phase 2 (architecture and technology selection)
+## Next phase: Phase 3 (start of implementation)
 
-1. Choose, and record in Decisions.md with evidence:
-   - **Primary text extractor and fallback (DR-1, DR-2).** Consider pypdf
-     vs PyMuPDF, and licensing.
-   - **Layout and table strategy (DR-3, DR-6).** Options: pymupdf4llm,
-     Docling on table pages only, or a hybrid.
-   - **Heading strategy** for the 56 papers without an outline.
-2. Choose the embedding model(s), lexical index, vector store and
-   generation model against DR-12 and DR-13. Decide local vs hosted, and
-   fill in `.env.example`.
-3. Define the data model (document, version, section, chunk, table, caption,
-   citation) and the chunking policy (DR-7, DR-8, DR-10).
-4. Design the evaluation set: retrieval, faithfulness, citation and version
-   correctness, table and equation questions, and injection robustness.
-5. Write `ARCHITECTURE.md` §3–§10. Implementation of ingestion starts only
-   after these decisions.
+1. **M0 (environment):**
+   - The owner installs WSL 2.
+   - `docker compose -f deploy/docker-compose.yml --env-file .env up -d db`
+   - `python -m rag_papers.db.migrate`
+   - **Accept when:** 0001–0003 are applied and `pg_textsearch` loads.
+2. **M1 (extraction + metadata load):**
+   - **Build:** `rag_papers.ingest` implementing the `PageExtractor`
+     Protocol. That covers PyMuPDF plain text, the per-page gate
+     (structured/plain ≥ 0.5, one-char lines ≤ 0.5, garbage ≤ 0.01) and the
+     pypdf fallback. Load `documents`, `document_files` and `pages` inside an
+     `ingestion_runs` record.
+   - **Accept when:** 212/212 papers are loaded, the fallback triggers on
+     2412.04984's lost pages, and a re-run changes nothing.
+   - **Tests:** synthetic PDFs, plus an end-to-end run on pgserver while
+     Docker is unavailable.
+3. **Then M2 (structure and chunking) and M3 (indexing)** per the roadmap.
+   Each milestone ends with tests, docs and a commit.

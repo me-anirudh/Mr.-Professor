@@ -4,11 +4,13 @@ A retrieval-augmented question-answering system over a corpus of about **212
 AI-safety research papers**. The goal is precise answers grounded in the
 papers, with citations a reader can verify.
 
-> **Status: Phase 1 (dataset intelligence) is complete.** The corpus has been
-> profiled with reproducible scripts. See the findings in
-> [docs/DATASET_PROFILE.md](docs/DATASET_PROFILE.md) and the resulting
-> requirements in [ARCHITECTURE.md](ARCHITECTURE.md). **No RAG functionality
-> has been implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
+> **Status: Phase 2 (architecture and technology selection) is complete.**
+> The architecture, technology decisions and implementation roadmap are in
+> [ARCHITECTURE.md](ARCHITECTURE.md). Model choices are backed by a measured
+> benchmark ([docs/experiments/RETRIEVAL_BENCHMARK.md](docs/experiments/RETRIEVAL_BENCHMARK.md)).
+> The database schema, migrations, service configuration and Docker scaffolding
+> exist and are tested. **The ingestion, retrieval and generation pipelines are
+> not implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## Expected capabilities (planned, not yet implemented)
 
@@ -22,15 +24,21 @@ papers, with citations a reader can verify.
 | Evaluation harness (retrieval and answer quality) | Not yet implemented |
 | API and user interface | Not yet implemented |
 
-Technology choices for these components are made in Phase 2, from the
-Phase 1 requirements. They will be recorded in [Decisions.md](Decisions.md)
-and [ARCHITECTURE.md](ARCHITECTURE.md).
+The selected stack is PostgreSQL 17 with pgvector and pg_textsearch (BM25),
+local CPU embedding and reranking models, and Claude for answers with native
+citations, behind a FastAPI backend and a React frontend. See
+[ARCHITECTURE.md](ARCHITECTURE.md) §4–§5 for every choice and its evidence.
 
 ## Prerequisites
 
 - **Python 3.11** (3.11.x is tested; `<3.13` is enforced in `pyproject.toml`)
 - **Git** 2.40 or later
 - On Windows, the `py` launcher is used to select Python 3.11
+- **Docker Desktop with WSL 2** to run the database container. On this
+  machine WSL is not installed yet; tests use the `pgserver` pip package
+  instead.
+- An **Anthropic API key** (or an `ant auth login` profile). It is only needed
+  from milestone M5, when answer generation is built.
 
 ## Setup
 
@@ -66,6 +74,23 @@ python scripts/profile_dataset.py report    # regenerate docs/DATASET_PROFILE.md
 The `arxiv` stage queries the public arXiv API, sending only arXiv IDs. It
 caches the responses, so later runs are offline.
 
+## Database (Phase 2 scaffolding)
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file .env up -d db   # needs Docker + WSL 2
+python -m rag_papers.db.migrate                                         # applies db/migrations/
+```
+
+## Retrieval benchmark (Phase 2 experiment)
+
+```bash
+python -m pip install -e ".[retrieval-eval]"                            # benchmark-only deps
+HF_HUB_DISABLE_XET=1 python scripts/benchmark_retrieval.py bm25
+python scripts/benchmark_retrieval.py dense
+python scripts/benchmark_retrieval.py rerank --limit 50
+python scripts/report_retrieval_benchmark.py   # -> docs/experiments/RETRIEVAL_BENCHMARK.md
+```
+
 ## Running checks
 
 There is no RAG application to run yet. The quality gates are:
@@ -81,9 +106,11 @@ python scripts/check_repo_hygiene.py   # after `git add`; blocks secrets, PDFs, 
 
 ```
 .
-├── src/rag_papers/          # Package: config + profiling/ (Phase 1 dataset forensics)
-├── scripts/                 # CLIs: profile_dataset, compare_parsers, repo-hygiene checker
-├── docs/                    # DATASET_PROFILE.md + dataset/ machine-readable reports (generated)
+├── src/rag_papers/          # Package: config, profiling/ (Phase 1), evaluation/, db/ (Phase 2)
+├── scripts/                 # CLIs: profiling, parser comparison, retrieval benchmark, hygiene
+├── db/migrations/           # Versioned SQL schema (PostgreSQL + pgvector + pg_textsearch)
+├── deploy/                  # Docker Compose + PostgreSQL image (pgvector, pg_textsearch)
+├── docs/                    # DATASET_PROFILE.md, dataset/, experiments/ (generated reports)
 ├── tests/                   # pytest suite
 ├── data/                    # Git-ignored generated artifacts (only README tracked)
 ├── pyproject.toml           # Packaging, dependencies, ruff and pytest config
@@ -91,12 +118,12 @@ python scripts/check_repo_hygiene.py   # after `git add`; blocks secrets, PDFs, 
 ├── README.md                # This file
 ├── PROJECT_STATE.md         # Current phase, status, and exact resume steps
 ├── CODE_UNDERSTANDING.md    # Technical explanation of the codebase
-├── ARCHITECTURE.md          # Dataset-derived requirements; design TBD (Phase 2)
+├── ARCHITECTURE.md          # Architecture, technology decisions, roadmap
 └── Decisions.md             # Chronological engineering decision log
 ```
 
-Directories for the backend/API, frontend, evaluation and deployment will be
-added by the phases that need them.
+Directories for the API service and the frontend are added by roadmap
+milestones M6 and M7.
 
 ## Contributing workflow
 

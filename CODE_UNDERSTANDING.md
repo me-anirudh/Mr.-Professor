@@ -338,5 +338,5 @@ PROJECT_STATE.md). The compose file is validated statically with
 | Generation | Not yet implemented (designed: Claude `search_result` + citations, §10; milestone M5) |
 | Citations | Not yet implemented (designed: deterministic verification, §10; milestone M5) |
 | Evaluation | Partly implemented: ranking metrics, silver retrieval benchmark and the parser experiment. The gold set and LLM judge come at M4–M5 |
-| Testing | 91 pytest tests covering config, hygiene and `.gitignore`, and profiling (synthetic PDFs). Also `tests/test_committed_reports.py`, which checks `docs/dataset/` consistency and, when `DATASET_DIR` is set, file count, sizes and sample SHA-256s against the dataset |
+| Testing | 117 pytest tests covering config and service settings, hygiene and `.gitignore`, profiling (synthetic PDFs), the DB schema and migrations (real PostgreSQL via pgserver), ranking metrics and the benchmark selection rules. Also `tests/test_committed_reports.py`, which checks `docs/dataset/` consistency and, when `DATASET_DIR` is set, file count, sizes and sample SHA-256s against the dataset |
 | Deployment | Scaffolding only: `deploy/` (compose + DB image), validated statically. It can't run until WSL 2 is installed |
