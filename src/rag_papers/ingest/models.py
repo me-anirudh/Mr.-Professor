@@ -42,6 +42,7 @@ class Block:
     bbox: tuple[float, float, float, float] | None = None
     font_size: float | None = None
     is_bold: bool = False
+    is_italic: bool = False
     math_ratio: float = 0.0
     mono_ratio: float = 0.0
     rotated: bool = False

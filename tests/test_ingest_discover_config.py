@@ -81,3 +81,16 @@ def test_config_toml_and_validation(tmp_path: Path) -> None:
     f.write_text("[chunk]\ntarget_tokens = 600\n")
     with pytest.raises(ValueError, match="512"):
         ic.load_ingest_config(f)
+
+
+def test_duplicate_without_identifier_points_to_identified_copy(
+    tmp_path: Path, pdf_factory
+) -> None:
+    root = tmp_path / "papers"
+    good = pdf_factory(root / "2401.00001" / "paper.pdf", [[("Same content", 12)]])
+    (root / "aaa").mkdir()
+    shutil.copy(good, root / "aaa" / "copy.pdf")  # sorts first, but has no identifier
+    files = {f.source_path: f for f in discover(root)}
+    assert files["2401.00001/paper.pdf"].status == "discovered"
+    assert files["aaa/copy.pdf"].status == "duplicate"
+    assert files["aaa/copy.pdf"].duplicate_of == "2401.00001/paper.pdf"

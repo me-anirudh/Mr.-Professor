@@ -75,14 +75,19 @@ def discover(dataset_dir: Path) -> list[SourceFile]:
 
 
 def _mark_duplicates(files: list[SourceFile]) -> None:
-    """Exact duplicates (same SHA-256): the first path in sort order is canonical."""
-    canonical: dict[str, str] = {}
+    """Exact duplicates (same SHA-256) among supported files. The canonical copy is the
+    first identified file in sort order (else the first file); every other copy becomes
+    'duplicate' with `duplicate_of`, including copies that lack an identifier."""
+    groups: dict[str, list[SourceFile]] = {}
     for f in files:
-        if f.status != "discovered" or f.sha256 is None:
+        if f.status in {"discovered", "no_identifier"} and f.sha256:
+            groups.setdefault(f.sha256, []).append(f)
+    for members in groups.values():
+        if len(members) < 2:
             continue
-        if f.sha256 in canonical:
-            f.status = "duplicate"
-            f.duplicate_of = canonical[f.sha256]
-            f.error = f"exact duplicate of {canonical[f.sha256]}"
-        else:
-            canonical[f.sha256] = f.source_path
+        canonical = next((m for m in members if m.status == "discovered"), members[0])
+        for m in members:
+            if m is not canonical:
+                m.status = "duplicate"
+                m.duplicate_of = canonical.source_path
+                m.error = f"exact duplicate of {canonical.source_path}"

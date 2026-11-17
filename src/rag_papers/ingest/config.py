@@ -27,8 +27,9 @@ class GateConfig:
     max_single_char_line_ratio: float = 0.5  # glyph-by-glyph fragmentation
     max_garbage_ratio: float = 0.01  # U+FFFD, private-use, control chars
     min_text_chars: int = 50  # below this a page has no usable text layer
-    min_image_coverage: float = 0.5  # image-only page => OCR candidate
-    gate_min_plain_chars: int = 200  # ratio checks only apply to pages with real text
+    # Near-empty text layer + images covering >= this share => OCR candidate. 0.1, not 0.5:
+    # the corpus's figure-only pages have 38-45 % coverage (raster figures with margins).
+    min_image_coverage: float = 0.1
 
 
 @dataclass(frozen=True)

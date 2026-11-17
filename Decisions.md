@@ -1194,3 +1194,107 @@ Entry template:
     config hashing behaviour; TOML loading and validation.
   - **Real dataset:** 212 files, all `discovered`, 212 distinct IDs.
 - **Outcome:** Discovery and configuration ready for extraction.
+
+---
+
+## 2026-11-18 — `feat(ingest): add gated extraction, selective OCR, tables, block classification, normalisation and section structuring`
+
+- **Problem:** Turn each PDF into clean, structured, traceable text. That
+  means preserving pages, reading order, paragraphs, headings, tables,
+  captions, equations, references and footnotes, without silently
+  discarding anything (DR-1…DR-8).
+- **Implementation:** `ingest/extract.py`, `classify.py`, `normalize.py`
+  and `structure.py`, as described in CODE_UNDERSTANDING.md. Each was
+  tested on synthetic PDFs, then on six representative real papers, then
+  dry-run over all 212 papers (212/212, 0 errors) before the database
+  pipeline was built.
+- **Deviations from the Phase 2 architecture (new evidence):**
+  1. **Selective OCR is added; Phase 2's DR-4 said "no OCR".** RapidOCR on
+     2209.10652 p33 recovered 53 lines of figure annotation (confidence
+     0.99) from a page with **zero** text-layer characters. OCR applies
+     only to pages with a near-empty text layer and ≥ 10% image coverage;
+     the corpus has exactly 3 such pages. It is still no document-level
+     OCR.
+  2. **The image-coverage threshold is 10%, not Phase 1's 50%.** The
+     measured figure pages have 38% and 45% coverage, so a 50% threshold
+     would have skipped them.
+  3. **Equations stay inline.** Display equations are appended to the
+     preceding paragraph rather than becoming separate chunks. This
+     resolves a contradiction in ARCHITECTURE.md (§6 vs §8.1) in favour of
+     keeping formulas next to the prose that defines their symbols.
+- **Problems found by testing and fixed before commit:**
+  1. **Table-caption regex anchored to the page.** It is anchored with `^`
+     but was applied to whole-page text, so no tables were detected at
+     all. It is now matched per line.
+  2. **Missing spaces in table cells.** `find_tables` cell text dropped
+     inter-word spaces (`bindingtarget`). Cells are now read word-aware.
+     Per-cell `get_textbox` cost 0.23 s per call (170 of 240 s on
+     2512.01166); a single `get_text("words")` pass per page reduces that
+     to 54 s.
+  3. **Gate skipped short pages.** The gate applied only to pages with at
+     least 200 characters, so a short page whose structured text vanished
+     passed silently. It now applies to every page with a text layer.
+  4. **MuPDF warning flood.** 345 per-page warnings for 2412.04984 are now
+     aggregated per document, with occurrence counts and pages.
+  5. **Header detection in short documents.** Repeating-header detection
+     required at least 4 pages. The ≥ 3-page / ≥ 30% rule already
+     protects short documents, so that guard was removed.
+  6. **Structuring failures on real papers, all fixed:**
+     - Outlines omit "References", so bibliographies went untyped →
+       canonical-heading pass.
+     - 2412.04984 matched only 10 of 59 outline entries because its
+       fallback pages bury headings inside blocks → 40/59 after splitting
+       fallback blocks at outline titles.
+     - IEEE roman/italic headings were not recognised → added roman,
+       letter and all-caps numbering schemes, with italic as a style
+       signal.
+     - "I." as a lettered subsection was read as roman numeral I → roman
+       now requires all caps.
+     - An inline "Abstract—" never ended the front-matter skip → it now
+       does.
+     - Large-font formulas ("h = ReLU(Wx)") and figure labels became
+       headings → alphabetic and math-symbol filters.
+     - A stray page-number block merged into a Word-report heading → the
+       number merge now requires the same baseline.
+     - Ligatures broke heading matching → NFC plus the ligature map.
+  7. **De-hyphenation of compounds.** Comparing only the last fragments
+     turned `state-of-` + `the-art` into `state-ofthe-art`. Whole tokens
+     are now compared, and an existing compound keeps its hyphen.
+  8. **`canonical` heading source rejected.** The schema's
+     `heading_source` constraint did not allow `canonical`. New migration
+     `0005` adds it; committed migrations are never edited.
+- **Alternatives considered:**
+  - NFKC normalisation: rejected, because it destroys math notation.
+  - `find_tables(use_layout=False)`: measured 1–9 tables versus 9–33 with
+    layout gating (DPO 1 vs 9; International AI Safety Report 2 vs 18).
+    Layout gating is kept for quality.
+  - Docling for tables: still too slow on CPU, so it remains the
+    documented follow-up for borderless-table row segmentation.
+- **Known limitations (recorded, not hidden):**
+  - **Borderless-table rows can mis-segment.** Continuation lines merge
+    into the next row. All words are present, and `linear_text` is kept.
+  - **Outline matching is incomplete for 19 papers** (< 80% of entries
+    matched). Unmatched headings fold into their neighbouring section.
+  - **Degraded text on 3 pages of 2412.04984:** after pypdf fallback the
+    text still shows broken word spacing (`degraded_text`).
+- **Files affected:** `src/rag_papers/ingest/extract.py`, `classify.py`,
+  `normalize.py`, `structure.py`, `models.py`, `config.py`,
+  `discover.py` (duplicate policy), `db/migrations/0005_…sql`,
+  `tests/test_ingest_processing.py`,
+  `tests/test_ingest_discover_config.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - **Synthetic tests (12):** character normalisation preserving math;
+    five de-hyphenation cases; numbering schemes; the full stage chain
+    (margins, table with cell text, captions, outline and canonical
+    headings, references and appendix typing, provenance); heuristic
+    headings without an outline; the forced gate failure → fallback with
+    no text lost; an image-only page → OCR recovers its text, and with OCR
+    disabled an `unreadable_page` warning; a corrupted PDF →
+    `ExtractionError`.
+  - **Discovery:** a duplicate without an identifier points to the
+    identified copy.
+  - **Full suite:** 147 passed. Ruff clean.
+- **Outcome:** Processing stages verified on the whole corpus in a dry
+  run: 212/212 papers, 66 fallback pages, 3 OCR pages, headings from the
+  outline for 152 papers and the heuristic for 60.
