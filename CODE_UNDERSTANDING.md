@@ -269,6 +269,14 @@ transfer stalled on this network.
 - constraints, the one-active-file rule, cascade deletes and full-text
   search
 
+### Ingestion pipeline (Phase 3): `src/rag_papers/ingest/`
+
+| Module | Responsibility |
+|--------|----------------|
+| `config.py` | Holds `PARSER_VERSION` and `CHUNKER_VERSION`, and `IngestConfig` (quality gate, chunking, OCR, tables, workers, batch size, attempts, offline metadata). It loads defaults, then an optional TOML file, then CLI overrides, and rejects unknown keys. Separate parser and chunker hashes feed the version tags stored per file, so a version or config change triggers reprocessing; runtime-only settings such as workers don't. |
+| `models.py` | Database-independent dataclasses passed between stages: `SourceFile`, `PageInfo`, `Block`, `Section`, `Chunk`, `MetadataValue`, `ExtractedDocument`, `IngestWarning`. |
+| `discover.py` | `discover(dataset_dir)` walks the dataset recursively without following symlinks, in sorted order. Type is detected from magic bytes, and every file gets a SHA-256. The arXiv ID comes from the parent directory name, else the file name. Statuses are `discovered`, `unsupported`, `no_identifier` or `failed` (unreadable). Exact duplicates are marked against the first path in sort order. Nothing is dropped or written. |
+
 ### Database connection: `src/rag_papers/db/connection.py`
 
 `connect(database_url)` accepts two forms of URL:

@@ -1146,3 +1146,51 @@ Entry template:
   - The migration idempotency test now derives expected versions from the
     files rather than hard-coding them.
 - **Outcome:** Schema ready for the ingestion pipeline.
+
+---
+
+## 2026-11-18 — `feat(ingest): add document discovery and versioned ingestion configuration`
+
+- **Problem:** Ingestion must discover documents without assuming the count
+  (212) or the format, record unsupported and corrupted files instead of
+  skipping them, give each document a stable identifier, detect exact
+  duplicates, and know when an already-processed file needs reprocessing.
+- **Implementation:**
+  - **`ingest/discover.py`:** a recursive, sorted, read-only walk.
+    - File type comes from magic bytes; the extension isn't trusted.
+    - Every file gets a SHA-256.
+    - The stable document ID is the arXiv ID from the directory name, else
+      from the file name. A file without one gets status `no_identifier`,
+      with the reason recorded.
+    - Exact duplicates point to the canonical (first-sorted) path.
+  - **`ingest/config.py`:** `IngestConfig` with defaults, an optional TOML
+    file and overrides; unknown keys are errors.
+    - Version tags `PARSER_VERSION+parser_hash` and
+      `CHUNKER_VERSION+chunker_hash` are stored per file; a mismatch
+      triggers reprocessing.
+    - Runtime-only settings (workers, batch size, attempts) are excluded
+      from the hashes, so changing them never forces reprocessing.
+  - **`ingest/models.py`:** stage dataclasses.
+- **Why:**
+  - **arXiv ID as the document key:** it is stable across file versions,
+    is already the `documents` primary key, and every file in this corpus
+    resolves to one (verified: 212/212).
+  - **Content hashing:** the SHA-256 keys file versions, so an unchanged
+    file is recognised regardless of its path.
+  - **Recording files without an identifier:** they are reported with
+    status `no_identifier` rather than given a made-up ID, because an
+    invented identifier would break the "never guess metadata" rule.
+- **Limitation:** a non-arXiv document collection would need an
+  identifier scheme (e.g. DOI or a content hash) plus a schema change to
+  `documents.arxiv_id`. Out of scope for this corpus; recorded here.
+- **Files affected:** `src/rag_papers/ingest/__init__.py`, `config.py`,
+  `models.py`, `discover.py`, `tests/test_ingest_discover_config.py`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - **Unit tests (5):** ID resolution; statuses for a valid file, an exact
+    duplicate, an ID from the file name, a missing ID, a `.pdf` file with
+    non-PDF bytes, a `.docx`, an empty file and skipped OS files; discovery
+    is deterministic and leaves every file's bytes and mtime unchanged;
+    config hashing behaviour; TOML loading and validation.
+  - **Real dataset:** 212 files, all `discovered`, 212 distinct IDs.
+- **Outcome:** Discovery and configuration ready for extraction.
