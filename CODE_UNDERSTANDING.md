@@ -194,6 +194,58 @@ asserts:
 - Every file is under 1 MB.
 - No body text leaks into any report.
 
+### Database schema and migrations (Phase 2): `db/migrations/`, `src/rag_papers/db/migrate.py`
+
+`python -m rag_papers.db.migrate` applies `NNNN_name.sql` files in order:
+
+- Each migration runs in its own transaction and is recorded in
+  `schema_migrations` with a SHA-256.
+- If an already-applied file has changed, the runner raises
+  `MigrationError`.
+- A `-- requires-extension: X` header skips the migration (it is not
+  recorded) when extension X isn't available. That is how the optional
+  pg_textsearch index coexists with test databases.
+- The runner commits between migrations, so a later failure never rolls
+  back earlier ones. A test caught the savepoint bug that this prevents.
+
+| Migration | Content |
+|-----------|---------|
+| `0001_core_schema.sql` | Tables: `ingestion_runs`, `documents` (verified registry metadata), `document_files` (content-addressed, one active per paper), `pages` (extraction quality gates), `sections` (tree), `chunks` (typed, parent–child, generated English `tsvector` with a GIN index), `conversations`, `messages`, `answer_citations`, `retrieval_traces`. CHECK constraints cover IDs, types and page ranges. |
+| `0002_embeddings.sql` | `vector` extension, `chunk_embeddings(chunk_id, model_id, embedding vector(N))`, and an HNSW cosine index. |
+| `0003_bm25_pg_textsearch.sql` | Optional BM25 index (`USING bm25 … text_config='english'`). Needs pg_textsearch, so it is skipped on pgserver. |
+
+`tests/test_db_schema.py` runs against a real throwaway PostgreSQL using
+`pgserver` (PG 16.2, pgvector 0.6.2). It covers:
+
+- applying the migrations, and idempotency on a re-run
+- that the 0003 skip happens
+- checksum tamper detection
+- bad names and duplicate versions
+- rollback of a failed migration
+- constraints, the one-active-file rule, cascade deletes and full-text
+  search
+
+### Service configuration (Phase 2): `load_service_settings()` in `config.py`
+
+`ServiceSettings` holds:
+
+- `database_url`, which is never shown in `repr`
+- the embedding, reranker and generation model ids
+- `generation_effort`
+- `RetrievalParams` (top-k values, RRF k, rerank and context sizes,
+  context token budget)
+
+It validates:
+
+- the URL scheme
+- the effort value (`low` through `max`)
+- that the embedding dimension is at most 2,000, because pgvector's HNSW
+  limit for `vector` is 2,000
+- that the integers are well-formed and the pool sizes are consistent
+
+It holds **no API keys**: the Anthropic SDK reads its own credentials. A
+test asserts that every variable read here is documented in `.env.example`.
+
 ### Deployment scaffolding (Phase 2): `deploy/`
 
 | File | Purpose |

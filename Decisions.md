@@ -806,3 +806,92 @@ Entry template:
     installing it is the owner's decision (admin rights, reboot).
 - **Outcome:** Deployable database definition, statically validated. Live
   validation is roadmap milestone M0.
+
+---
+
+## 2026-11-17 — `feat(db): add pgvector schema migrations, migration runner and service settings`
+
+- **Problem:** The architecture (ARCHITECTURE.md §7) needs a concrete,
+  tested data model before ingestion (M1) starts. It must:
+  - have verified-metadata tables
+  - store content-addressed file versions
+  - record per-page quality gates
+  - hold a section tree and typed parent–child chunks
+  - store embeddings and lexical indexes
+  - hold conversations, citations and retrieval traces
+
+  Service configuration (database, models, retrieval parameters) has to be
+  validated without ever handling secrets.
+- **Implementation:**
+  - **`db/migrations/0001_core_schema.sql`** (portable PG 16+): the tables
+    above, with CHECK constraints on arXiv IDs, chunk and section types,
+    page ranges and SHA-256 format. A partial unique index keeps one
+    *active* file per paper. A generated English `tsvector` plus GIN index
+    is the always-available lexical fallback. Cascades run from papers to
+    files to sections and chunks.
+  - **`0002_embeddings.sql`:** `vector(384)` for the model selected in
+    Phase 2 (bge-small-en-v1.5), an HNSW cosine index with defaults, and
+    rows keyed by `(chunk_id, model_id)` so models can coexist during a
+    migration.
+  - **`0003_bm25_pg_textsearch.sql`:** a pg_textsearch `bm25` index,
+    declared with `-- requires-extension: pg_textsearch`.
+  - **`rag_papers.db.migrate`:** an ordered, checksum-recorded,
+    one-transaction-per-file runner. It rejects edited applied migrations,
+    and it skips (without recording) migrations whose extension isn't
+    available. Run with `python -m rag_papers.db.migrate`.
+  - **`load_service_settings()`:** `DATABASE_URL` (excluded from `repr`),
+    model ids, effort, and `RetrievalParams`. Validation covers the URL
+    scheme, effort values, dimensions ≤ 2,000 (the pgvector HNSW `vector`
+    limit), integer ranges and pool consistency. **Reranking is off by
+    default** (`reranker_model=None`), following the benchmark.
+  - **`.env.example`:** rewritten for the selected stack. Obsolete
+    hosted-embedding and external vector-DB variables are removed;
+    database, model and retrieval variables are added, plus
+    `HF_HUB_DISABLE_XET=1`.
+  - **`pyproject.toml`:** `psycopg[binary]` is now a core dependency, and
+    `pgserver` is added to the dev extra.
+- **Why:**
+  - SQL migrations rather than an ORM: the hybrid queries (`<=>`, `<@>`,
+    `@@`) are clearer in SQL, and there is no model class hierarchy to keep
+    in sync. A small runner is fully auditable, whereas Alembic adds
+    ORM-oriented machinery we wouldn't use.
+  - Optional-extension skipping lets one migration set serve both the
+    pgserver test DB and the Docker image.
+  - Secrets stay out of settings because the Anthropic SDK resolves its own
+    credentials.
+- **Bug found by tests and fixed before commit:** the runner's initial reads
+  opened an implicit transaction, so each `conn.transaction()` became a
+  SAVEPOINT inside it. A later failure plus the caller's rollback then
+  undid migrations already reported as applied. The runner now commits
+  before applying, so each migration is its own top-level transaction.
+- **Alternatives considered:**
+  - Alembic: autogenerate isn't useful without an ORM.
+  - SQLAlchemy Core: an extra abstraction over psycopg for little gain.
+  - `halfvec`: unnecessary at 384 dimensions, and unavailable in the test
+    DB's pgvector 0.6.2.
+  - IVFFlat: needs training data and list tuning; HNSW is the pgvector
+    default recommendation for recall/speed.
+- **Files affected:** `db/migrations/0001_core_schema.sql`,
+  `0002_embeddings.sql`, `0003_bm25_pg_textsearch.sql`,
+  `src/rag_papers/db/__init__.py`, `src/rag_papers/db/migrate.py`,
+  `src/rag_papers/config.py`, `tests/test_db_schema.py`,
+  `tests/test_config.py`, `.env.example`, `pyproject.toml`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** 27 passed in `tests/test_db_schema.py` and
+  `tests/test_config.py`.
+  - **Against real PostgreSQL 16.2 + pgvector 0.6.2 (pgserver):**
+    - applying migrations, and idempotency on a re-run
+    - 0003 skipped because pg_textsearch is absent
+    - checksum tamper detection, bad names, duplicate versions
+    - rollback of a failed migration
+    - the one-active-file rule, CHECK violations, cascade deletes and
+      full-text search
+    - vector dimension equals the configured 384, nearest-neighbour search
+      works, and a wrong-dimension vector is rejected
+  - **Settings:** defaults, overrides, nine validation failures, the URL
+    never appearing in `repr`, and `.env.example` documenting every
+    variable read.
+  - **Not tested:** migration 0003 and HNSW iterative scans. They need the
+    Docker image (pg_textsearch, pgvector 0.8.7), which can't run without
+    WSL 2.
+- **Outcome:** A tested storage layer and configuration, ready for M1.

@@ -12,6 +12,7 @@ requires-python = ">=3.11,<3.13"
 # (see Decisions.md / ARCHITECTURE.md).
 dependencies = [
     "python-dotenv>=1.0",
+    "psycopg[binary]>=3.2",  # PostgreSQL driver (migrations now; all DB access later)
 ]
 
 [project.optional-dependencies]
@@ -32,6 +33,8 @@ parser-eval = [
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",
+    # Throwaway PostgreSQL 16 + pgvector 0.6 for schema tests while Docker is unavailable.
+    "pgserver>=0.1.4",
 ]
 
 [tool.setuptools.packages.find]
