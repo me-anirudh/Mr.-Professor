@@ -237,6 +237,22 @@ exact cached model revisions. The rule logic is tested in
 Models download over plain HTTPS. Set `HF_HUB_DISABLE_XET=1`: the Xet
 transfer stalled on this network.
 
+### Chunking experiment (Phase 3): `scripts/chunking_experiment.py`
+
+The script runs the real processing chain on 20 representative papers (one
+per Phase 1 risk factor, plus typical papers). It then chunks them with six
+configurations: target 200/300/400 tokens × overlap 0/1 sentence. For each it
+reports:
+
+- the size distribution, in embedding-model tokens
+- the share of chunks that are split paragraphs
+- the number of chunks that would exceed 512 tokens once the planned
+  `title › section` prefix is added (measured per chunk)
+- BM25 silver title→paper MRR@10
+
+The selection rule was fixed in the docstring before running. Output:
+`docs/experiments/CHUNKING_EXPERIMENT.md`.
+
 ### Database schema and migrations (Phase 2): `db/migrations/`, `src/rag_papers/db/migrate.py`
 
 `python -m rag_papers.db.migrate` applies `NNNN_name.sql` files in order:

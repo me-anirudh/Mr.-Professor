@@ -37,7 +37,8 @@ class ChunkConfig:
     target_tokens: int = 300  # child chunks are packed up to this size
     max_tokens: int = 400  # hard ceiling (embedding model limit is 512)
     min_tokens: int = 40  # smaller trailing pieces merge into the previous chunk
-    overlap_sentences: int = 1  # sentences repeated at the start of a split continuation
+    # 0 by the chunking experiment (docs/experiments/CHUNKING_EXPERIMENT.md): fewer split pieces.
+    overlap_sentences: int = 0  # sentences repeated at the start of a split continuation
     parent_max_tokens: int = 1500  # section-level context units
     tokenizer: str = "BAAI/bge-small-en-v1.5"  # counts tokens as the embedding model will
 

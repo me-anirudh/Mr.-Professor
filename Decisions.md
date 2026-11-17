@@ -1447,3 +1447,52 @@ Entry template:
   Full suite: 147 passed. Ruff clean.
 - **Outcome:** A production-style ingestion runner, ready for the full
   corpus run.
+
+---
+
+## 2026-11-18 — `perf(ingest): choose chunk size and overlap from a measured experiment`
+
+- **Problem:** The task asks for chunk sizes and overlaps to be tested on
+  a representative subset rather than fixed by assumption.
+- **Implementation:** `scripts/chunking_experiment.py`. It runs the real
+  extraction → classification → normalisation → structuring chain once on
+  20 representative papers (math-heavy, table-heavy, two-column,
+  glyph-fragmented, Word, HTML print, OCR pages, typical LaTeX), then
+  chunks with 6 configurations: target/max 200/280, 300/400 and 400/480
+  tokens, each with overlap 0 or 1 sentence.
+- **Selection rule (fixed in the docstring before running):**
+  1. Zero chunks may exceed the 512-token model limit with the planned
+     `title › section path` prefix.
+  2. Title MRR must be within 0.01 of the best.
+  3. Among the rest, take the lowest share of split-paragraph chunks.
+  4. Ties go to the mean closest to about 330 tokens.
+- **Results (docs/experiments/CHUNKING_EXPERIMENT.md):**
+  - **400/480 is excluded:** one chunk would exceed the limit with its
+    prefix.
+  - **300/400 vs 200/280:** 300/400 splits fewer paragraphs (6.4% of
+    chunks vs 11.2%) and scores higher on BM25 title MRR@10 (1.0 vs
+    0.95).
+  - **Overlap:** adding 1 sentence of overlap slightly raises the
+    split-piece share (6.8% vs 6.4%), because the repeated sentence
+    pushes some pieces over the target.
+  - **Chosen: target 300 / max 400 / overlap 0.** The
+    `overlap_sentences` default changes from 1 to 0 (this changes the
+    chunker hash before the first full run).
+- **Caveat:** the silver title→paper MRR saturates at 1.0 on a 20-paper
+  index, so it only rules out degraded configurations. It cannot rank
+  the good ones. Overlap's possible benefit for answer generation (split
+  paragraphs keeping a bridging sentence) is not measurable without the
+  M4 gold set; parent chunks already provide the surrounding context.
+  Revisit at M4.
+- **Alternatives considered:** larger chunks (fewer splits, but they
+  violate the model limit with the prefix); smaller chunks (more cut
+  paragraphs and slightly lower retrieval).
+- **Files affected:** `scripts/chunking_experiment.py`,
+  `docs/experiments/CHUNKING_EXPERIMENT.md`,
+  `src/rag_papers/ingest/config.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - The experiment ran to completion on all 20 papers × 6 configurations.
+  - The config tests still pass; the overlap behaviour itself is tested
+    with an explicit `overlap_sentences=1` config.
+- **Outcome:** Chunking defaults are backed by measurement.
