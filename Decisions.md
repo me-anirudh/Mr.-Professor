@@ -1298,3 +1298,75 @@ Entry template:
 - **Outcome:** Processing stages verified on the whole corpus in a dry
   run: 212/212 papers, 66 fallback pages, 3 OCR pages, headings from the
   outline for 152 papers and the heuristic for 60.
+
+---
+
+## 2026-11-18 — `feat(ingest): add provenance-tracked metadata extraction and structure-aware parent-child chunking`
+
+- **Problem:** Two needs in this stage:
+  - **Metadata:** title, authors, year, DOI, abstract, keywords, venue,
+    publisher, domain, type and filename, recording where each value
+    came from, never inventing missing values, and supporting manual
+    correction.
+  - **Chunking:** chunks justified by paper structure rather than
+    character counts, traceable to source text and pages, and within the
+    embedding model's 512-token limit.
+- **Implementation:** `ingest/metadata.py` and `ingest/chunk.py`, as
+  described in CODE_UNDERSTANDING.md. Defaults: target 300 tokens, max
+  400, 1 sentence of overlap, parents up to 1,500. The defaults are
+  checked by the chunking experiment commit.
+- **Why:**
+  - **Metadata:** the registry is authoritative for arXiv IDs. PDF-derived
+    values are still recorded with lower confidence, so they can be
+    compared and used where the registry has gaps (keywords, the ingested
+    version). Publisher is left missing: no source here states it, and
+    mapping DOI prefixes to publishers would be a guess.
+  - **Chunking units:**
+    - A paragraph is the smallest academic unit, so chunks never cut one
+      unless it alone exceeds `max_tokens`.
+    - Tables and captions stay atomic because table and figure questions
+      target them.
+    - Equations stay with the prose that defines their symbols.
+    - Parent chunks give the LLM section-level context (ARCHITECTURE.md
+      §8.1).
+  - **Token counting** uses the embedding model's own tokenizer, so the
+    limit is exact rather than estimated.
+- **Problems found by testing and fixed before commit:**
+  1. **Chunks over the limit.** The full-corpus dry run produced 241
+     chunks over `max_tokens` (up to 1,723). Word windows sized from a
+     whole-sentence token ratio underestimate math and code. `pack_words`
+     now packs by exact per-word counts, guaranteed by a final check and
+     an oversized-table-row fallback.
+  2. **Abbreviation guards misplaced.** The sentence splitter's
+     abbreviation lookbehinds were at the wrong position ("e.g." split
+     mid-sentence); each guard now includes the final period.
+  3. **Closure over loop variables.** The `flush` closure captured loop
+     variables (ruff B023); it now takes explicit arguments.
+- **Alternatives considered:**
+  - Fixed-size character windows (the Phase 2 benchmark's method): cut
+    paragraphs, tables and equations arbitrarily.
+  - Semantic chunking via sentence-embedding similarity: needs an
+    embedding per sentence (bge-small runs at about 6.5 chunks/s on this
+    CPU, so roughly hours for the corpus's sentences) and adds little
+    where explicit structure already marks topic boundaries. Deferred.
+  - Single-level chunking: loses section context for generation.
+- **Files affected:** `src/rag_papers/ingest/metadata.py`,
+  `src/rag_papers/ingest/chunk.py`, `tests/test_ingest_metadata_chunk.py`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** `tests/test_ingest_metadata_chunk.py` (9 tests):
+  - registry, PDF and derived values each carry their own source
+  - one value per field and source, matching the primary key
+  - publisher is never guessed
+  - without a registry record, authors stay missing
+  - the registry cache is used and offline mode makes no network call
+  - abbreviation-aware sentence splitting
+  - chunks never cross sections; pages and block ranges match their
+    source blocks; every source block's text appears in its chunk;
+    margins are never chunked; the table chunk keeps its caption
+  - long paragraphs split with 1 sentence of overlap
+  - `pack_words` stays within the limit and loses no characters
+  - a math-dense single "sentence" yields 0 chunks over the limit
+  - chunking is deterministic
+
+  Full suite: 147 passed.
+- **Outcome:** Metadata and chunking ready for storage.
