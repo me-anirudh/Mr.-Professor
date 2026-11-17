@@ -1370,3 +1370,80 @@ Entry template:
 
   Full suite: 147 passed.
 - **Outcome:** Metadata and chunking ready for storage.
+
+---
+
+## 2026-11-18 — `feat(ingest): add incremental, checkpointed ingestion runner with storage, reports and CLI`
+
+- **Problem:** Phase 3 requires the pipeline itself to be reliable:
+  - batch and incremental processing
+  - retries, error tracking and a failed-document report
+  - checkpoints, so a crash loses little
+  - idempotency, so an unchanged paper never creates duplicate chunks
+  - reprocessing when parser or chunker versions change
+  - configurable settings, a management CLI, inspection tools and
+    reports
+- **Implementation:** `ingest/store.py`, `pipeline.py`, `report.py` and
+  `__main__.py`, as described in CODE_UNDERSTANDING.md. One transaction
+  per document is the checkpoint unit. Reprocessing replaces derived rows
+  by file SHA, and version tags (code version + config hash) decide
+  `unchanged` versus reprocess.
+- **Why:**
+  - **Per-document transactions:** a crash loses at most the document in
+    flight, with no half-written documents.
+  - **Delete-and-replace keyed by content hash:** this is the simplest
+    correct idempotency. Chunk IDs change on reprocessing, but that is
+    acceptable before embeddings exist. Phase 4 may key embeddings by
+    `content_sha256` so they can be reused.
+  - **Retries:** only failure classes that can succeed on retry are
+    retried (worker exceptions, DB connection errors). Corrupt or
+    encrypted PDFs fail fast.
+  - **Manual metadata survives reprocessing,** because rows with source
+    `manual` are never deleted.
+- **Problems found by the end-to-end test and fixed before commit:**
+  1. **`canonical` heading source rejected by the schema** (fixed via
+     migration 0005, in the earlier commit).
+  2. **Identifier-less duplicates mislabelled.** A byte-identical copy
+     without an arXiv ID was labelled `no_identifier` instead of
+     `duplicate`. It now points to the identified canonical copy (in the
+     earlier commit).
+- **Performance finding:** PyMuPDF's table finder runs a neural layout
+  model (ONNX) whose sessions default to one thread per physical core.
+  Under 8 worker processes that oversubscribes the CPU: one paper took
+  249 s in the pool versus 34 s alone. Worker initialisers now cap the
+  ONNX threads at `cpu_count ÷ workers`. This is implemented in the
+  extraction commit and wired in here.
+- **Alternatives considered:**
+  - A task queue (Celery, RQ): a broker to operate for a single-machine
+    batch job.
+  - Per-stage persistence of intermediates: more complex; a full
+    re-extract of the corpus takes minutes.
+  - An upsert-by-ordinal chunk merge: complex, with no benefit before
+    embeddings exist.
+- **Files affected:** `src/rag_papers/ingest/store.py`, `pipeline.py`,
+  `report.py`, `__main__.py`, `tests/test_ingest_pipeline.py`,
+  `pyproject.toml` (S608 exemption for constant SQL fragments in
+  report.py), `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** `tests/test_ingest_pipeline.py` runs end to end
+  against real PostgreSQL 16 (pgserver) on a synthetic dataset of 7
+  files: a structured paper; an exact duplicate; a corrupted PDF; a
+  `.docx`; an identifier-less duplicate; and an image-page paper with no
+  registry record. It checks:
+  - exact statuses for all six source files
+  - `ExtractionError` recorded for the corrupt file
+  - chunk provenance against the stored blocks (pages, section, text)
+  - OCR text stored, and an `ocr_text` chunk
+  - title left NULL without a registry record, the `registry_missing`
+    warning, and no resolved authors
+  - **a second identical run: 2 unchanged, row counts identical**
+  - manual metadata survives a reprocess forced by a chunker config
+    change, with all chunks carrying the new chunker version
+  - a modified file creates a new active version while the old row is
+    kept, inactive
+  - the report renders
+  - every original file's SHA-256 and mtime are unchanged (except the
+    file the test edits on purpose)
+
+  Full suite: 147 passed. Ruff clean.
+- **Outcome:** A production-style ingestion runner, ready for the full
+  corpus run.

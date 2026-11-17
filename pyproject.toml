@@ -66,3 +66,5 @@ ignore = []
 "scripts/**" = ["S603", "S607"]
 # Report template: long Markdown table labels and sentences are clearer unwrapped.
 "src/rag_papers/profiling/report_markdown.py" = ["E501"]
+# Read-only report queries interpolate only a constant SQL fragment (never input).
+"src/rag_papers/ingest/report.py" = ["S608"]
