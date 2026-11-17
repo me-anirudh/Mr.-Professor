@@ -755,3 +755,54 @@ Entry template:
   - Hygiene check on the staged index.
 - **Outcome:** Phase 1 complete. Next is Phase 2, architecture and
   technology selection.
+
+---
+
+## 2026-11-17 — `build(deploy): add PostgreSQL 17 + pgvector + pg_textsearch compose scaffolding`
+
+- **Problem:** The owner mandated pgvector. Phase 2 measurements (see the
+  retrieval benchmark commit) show lexical BM25 is the strongest single
+  retriever on this corpus. Production needs one Postgres that provides
+  both, reproducibly, on a single local node.
+- **Implementation:**
+  - **`deploy/postgres/Dockerfile`:** built from
+    `pgvector/pgvector:0.8.7-pg17-bookworm`. That tag was confirmed on Docker
+    Hub (last updated 2026-11-12); 0.8.7 is the latest version in the
+    pgvector README.
+    - It compiles **pg_textsearch v1.5.1** (released 2026-10-02, PostgreSQL
+      licence; supports PG 17/18) from the release source tarball.
+    - The build verifies the tarball's SHA-256
+      (`5b90a160…7493d5b`), computed by downloading it once on 2026-11-17.
+    - It uses a multi-stage build so compilers do not ship in the runtime
+      image.
+  - **`deploy/docker-compose.yml`:**
+    - Defines the `db` service only.
+    - Sets `shared_preload_libraries=pg_textsearch`, which the
+      pg_textsearch README requires.
+    - Caps memory for the 15.5 GB host: `pg_textsearch.memory_limit=256MB`,
+      `shared_buffers=512MB`, `maintenance_work_mem=256MB`.
+    - Binds the port to loopback only, requires `POSTGRES_PASSWORD`
+      (`:?` guard), and adds a healthcheck and a named volume.
+- **Why:**
+  - Using the official pgvector image avoids compiling pgvector ourselves.
+  - Building pg_textsearch from pinned, checksummed source is the only
+    supported path in a Debian image, since its prebuilt release zips have
+    an undocumented layout.
+  - PG 17 rather than 18: the pgvector image line and pg_textsearch both
+    support 17, and 17 is the more conservative choice for a first
+    deployment.
+- **Alternatives considered:**
+  - ParadeDB image (`pg_search`): AGPL licence and a heavier extension.
+  - Timescale/Tiger images: they bundle more than we need.
+  - Built-in full-text search only: it is not BM25. It stays as the
+    fallback (migration 0001).
+- **Files affected:** `deploy/postgres/Dockerfile`,
+  `deploy/docker-compose.yml`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - `docker compose -f deploy/docker-compose.yml config` succeeded with a
+    dummy `POSTGRES_PASSWORD`; the YAML parses and the variables resolve.
+  - **Not tested:** the image build and container start. The Docker daemon
+    cannot run because WSL is not installed on this Windows Home machine;
+    installing it is the owner's decision (admin rights, reboot).
+- **Outcome:** Deployable database definition, statically validated. Live
+  validation is roadmap milestone M0.

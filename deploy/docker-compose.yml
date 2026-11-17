@@ -1,0 +1,42 @@
+# Local single-node deployment. Phase 2 scaffolding: only the database exists so far;
+# the `api` and `web` services are added by the milestones that implement them (see
+# ARCHITECTURE.md §14 Roadmap).
+#
+#   docker compose -f deploy/docker-compose.yml --env-file .env up -d db
+#
+# Requires Docker Desktop with the WSL 2 backend on Windows.
+
+name: rag-papers
+
+services:
+  db:
+    build:
+      context: ./postgres
+    image: rag-papers-postgres:17-pgvector0.8.7-pgts1.5.1
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-rag_papers}
+      POSTGRES_USER: ${POSTGRES_USER:-rag}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_textsearch
+      - -c
+      - pg_textsearch.memory_limit=256MB
+      - -c
+      - maintenance_work_mem=256MB
+      - -c
+      - shared_buffers=512MB
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"   # loopback only
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  pgdata:

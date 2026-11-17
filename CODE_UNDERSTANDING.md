@@ -194,6 +194,21 @@ asserts:
 - Every file is under 1 MB.
 - No body text leaks into any report.
 
+### Deployment scaffolding (Phase 2): `deploy/`
+
+| File | Purpose |
+|------|---------|
+| `deploy/postgres/Dockerfile` | Two-stage build on the official `pgvector/pgvector:0.8.7-pg17-bookworm` image. It adds **pg_textsearch 1.5.1** (BM25), built from the release source tarball, and the tarball's SHA-256 is verified during the build. Extensions themselves are created by migrations. |
+| `deploy/docker-compose.yml` | `db` service only, for now. It sets `shared_preload_libraries=pg_textsearch` (required by the extension) and modest memory settings for a 15.5 GB host. The port is bound to `127.0.0.1` only, and the stack refuses to start without `POSTGRES_PASSWORD`. Data lives in the `pgdata` volume. |
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file .env up -d db
+```
+
+On this Windows host Docker cannot run yet, because WSL is not installed (see
+PROJECT_STATE.md). The compose file is validated statically with
+`docker compose config`, and the image has **not** been built here.
+
 ### Data location policy
 
 - **Source dataset:** outside the repo, read-only, untrusted. Its path comes
