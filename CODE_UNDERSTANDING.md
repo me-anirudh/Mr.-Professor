@@ -4,7 +4,7 @@ Permanent technical explanation of this codebase. It documents **only what
 exists**. Anything not built yet is marked **Not yet implemented**. Update it
 in the same commit as any change it describes.
 
-_Last updated: 2026-11-17 (end of Phase 1)._
+_Last updated: 2026-11-17 (end of Phase 2)._
 
 ## 1. Project purpose
 
@@ -194,6 +194,49 @@ asserts:
 - Every file is under 1 MB.
 - No body text leaks into any report.
 
+### Evaluation utilities (Phase 2): `src/rag_papers/evaluation/metrics.py`
+
+These are pure functions, reused by experiments now and by the RAG
+evaluation harness later. A ranking is a list of ids, best first, with
+1-based ranks.
+
+- **Ranking metrics:** `recall_at_k`, `reciprocal_rank` (optionally cut at
+  k) and `first_relevant_rank`.
+- **`rrf(rankings, k=60)`:** Reciprocal Rank Fusion. Ties are broken by best
+  input rank, then by id, so the output is deterministic.
+- **`summarize(per_query)`:** returns R@1, R@5, R@10 and MRR@10.
+
+Tested in `tests/test_eval_metrics.py`.
+
+### Retrieval benchmark (Phase 2 experiment, not the production pipeline)
+
+**`scripts/benchmark_retrieval.py <bm25|dense|rerank> [--models …] [--limit N]`**
+
+- **Labels:** silver labels from the arXiv registry. Each paper's registry
+  title and abstract are queries whose relevant document is that paper.
+- **Indexed text:** page 2 up to the last bibliography heading. Page 1 is
+  excluded so the printed abstract can't match itself.
+- **Chunks:** 250-word windows, at most 6 per paper.
+- **Stages:**
+  - `bm25`: bm25s with an English stemmer.
+  - `dense`: sentence-transformers on CPU, normalised embeddings,
+    `trust_remote_code=False`, `max_seq_length=512`, each model's own query
+    prompt. Also builds a BM25+dense RRF hybrid per model.
+  - `rerank`: cross-encoders over the top 30 of the best hybrid, on a
+    deterministic every-k-th query subset.
+- **Outputs:** rankings are cached under `data/profile/retrieval_bench/`.
+- **Selection rules:** the rules for picking models were fixed in the
+  docstring **before** results were seen.
+
+**`scripts/report_retrieval_benchmark.py`** applies those rules to the
+measured results. It writes `docs/experiments/RETRIEVAL_BENCHMARK.md` and
+`retrieval_benchmark.json`, including licences (HuggingFace API) and the
+exact cached model revisions. The rule logic is tested in
+`tests/test_benchmark_selection.py`.
+
+Models download over plain HTTPS. Set `HF_HUB_DISABLE_XET=1`: the Xet
+transfer stalled on this network.
+
 ### Database schema and migrations (Phase 2): `db/migrations/`, `src/rag_papers/db/migrate.py`
 
 `python -m rag_papers.db.migrate` applies `NNNN_name.sql` files in order:
@@ -283,17 +326,17 @@ PROJECT_STATE.md). The compose file is validated statically with
 
 | Component | Status |
 |-----------|--------|
-| Technology stack | Partly decided: Python 3.11 + pip/venv + pytest/ruff. Everything else is decided after dataset profiling |
-| Backend / API | Not yet implemented |
-| Frontend | Not yet implemented (whether one is needed is undecided) |
-| Database / vector store | Not yet implemented |
+| Technology stack | **Decided in Phase 2** (ARCHITECTURE.md §4–§5). Python 3.11, FastAPI, PostgreSQL 17 + pgvector + pg_textsearch, bge-small embeddings, Claude Opus 5.5, React SPA |
+| Backend / API | Not yet implemented (designed: ARCHITECTURE.md §12; milestone M6) |
+| Frontend | Not yet implemented (designed: React + TypeScript + Vite, §13; milestone M7) |
+| Database / vector store | **Schema implemented:** migrations 0001–0003 and the runner, tested on pgserver. Data access isn't implemented yet (M1–M3) |
 | Ingestion | Not yet implemented (Phase 1 built read-only profiling only; see `rag_papers.profiling`) |
-| Chunking | Not yet implemented |
-| Embeddings | Not yet implemented |
-| Retrieval | Not yet implemented |
-| Reranking | Not yet implemented |
-| Generation | Not yet implemented |
-| Citations | Not yet implemented |
-| Evaluation | Not yet implemented (Phase 1 has a parser-extraction experiment only) |
+| Chunking | Not yet implemented (designed: §8.1; milestone M2) |
+| Embeddings | Not yet implemented. Model selected by benchmark (bge-small-en-v1.5); milestone M3 |
+| Retrieval | Not yet implemented. RRF exists in `evaluation.metrics` for experiments; the service comes at milestone M4 |
+| Reranking | Not implemented; **off by default** (benchmark). Optional experiment at M4 |
+| Generation | Not yet implemented (designed: Claude `search_result` + citations, §10; milestone M5) |
+| Citations | Not yet implemented (designed: deterministic verification, §10; milestone M5) |
+| Evaluation | Partly implemented: ranking metrics, silver retrieval benchmark and the parser experiment. The gold set and LLM judge come at M4–M5 |
 | Testing | 91 pytest tests covering config, hygiene and `.gitignore`, and profiling (synthetic PDFs). Also `tests/test_committed_reports.py`, which checks `docs/dataset/` consistency and, when `DATASET_DIR` is set, file count, sizes and sample SHA-256s against the dataset |
-| Deployment | Not yet implemented |
+| Deployment | Scaffolding only: `deploy/` (compose + DB image), validated statically. It can't run until WSL 2 is installed |

@@ -30,6 +30,13 @@ profiling = [
 parser-eval = [
     "docling>=2.0",
 ]
+# Phase 2 retrieval/reranker benchmark (experiment). Production model runtime is added at M3.
+retrieval-eval = [
+    "sentence-transformers>=3.0",
+    "bm25s>=0.2",
+    "PyStemmer>=2.2",
+    "numpy>=2.0",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",

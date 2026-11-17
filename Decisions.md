@@ -895,3 +895,103 @@ Entry template:
     Docker image (pg_textsearch, pgvector 0.8.7), which can't run without
     WSL 2.
 - **Outcome:** A tested storage layer and configuration, ready for M1.
+
+---
+
+## 2026-11-18 — `feat(eval): add retrieval metrics and model-selection benchmark`
+
+- **Problem:** Choosing an embedding model and a reranker from vendor tables,
+  third-party aggregators or MTEB averages would ignore the two constraints
+  that dominate this project: this corpus and this CPU-only laptop. The
+  aggregators consulted also disagreed with each other. Decisions needed
+  measurements, and selection rules that could not be bent after seeing
+  the numbers.
+- **Implementation:**
+  - **`rag_papers.evaluation.metrics`:** recall@k, reciprocal rank, `rrf()`
+    (deterministic tie-breaks) and `summarize()`. These are pure, tested,
+    and reused by the later evaluation harness.
+  - **`scripts/benchmark_retrieval.py`:**
+    - **Silver evaluation with verified labels:** each paper's arXiv
+      registry title and abstract are queries; the relevant document is that
+      paper.
+    - **Indexed text:** page 1 (the printed abstract) and the bibliography
+      are removed. Chunks are 250-word windows, at most 6 per paper.
+    - **Stages:** `bm25` (bm25s + English stemmer); `dense`
+      (sentence-transformers on CPU, float32, `trust_remote_code=False`,
+      each model's query prompt) plus a BM25+dense RRF hybrid; `rerank`
+      (cross-encoders on the top 30 of the selected hybrid, over a
+      deterministic every-k-th query subset).
+  - **`scripts/report_retrieval_benchmark.py`:** applies the selection
+    rules, fetches licences from the HuggingFace API, records the exact
+    cached revision, and writes `docs/experiments/RETRIEVAL_BENCHMARK.md` +
+    `retrieval_benchmark.json`.
+  - **`pyproject.toml`:** new `retrieval-eval` extra (sentence-transformers,
+    bm25s, PyStemmer).
+- **Selection rules fixed BEFORE the results were seen (script docstring):**
+  - **Embedding:** best hybrid mean MRR@10. Disqualify if the estimated
+    corpus embedding time exceeds 3 h or the query encode exceeds 300 ms.
+    Within 0.005, prefer the smaller model.
+  - **Reranker:** core only with an MRR@10 gain of at least 0.01 and median
+    latency of at most 1.5 s.
+- **Results (from the generated report):**
+  - **BM25 is the strongest single retriever:** mean MRR@10 0.939.
+  - **Hybrids:** bge-small 0.915, bge-base 0.916, Qwen3-0.6B 0.938. Qwen3's
+    hybrid is the only one to beat BM25 on title queries (0.905 vs 0.891).
+  - **Embedding selected: `BAAI/bge-small-en-v1.5`.** It ties bge-base
+    within 0.005 at 2.4× the speed: 6.47 vs 2.69 chunks/s, an estimated
+    0.56 h vs 1.35 h for the corpus, and 37 vs 92 ms per query.
+  - **Qwen3-Embedding-0.6B** has the best quality but is ineligible:
+    0.37 chunks/s (≈ 9.8 h) and 608 ms per query.
+  - **Rerankers:** both *lowered* MRR on the 53+53-query subset (base 0.916):
+    MiniLM-L6 scored 0.796 at 2.2 s/query, bge-reranker-base 0.623 at
+    13.3 s/query. **No reranker is core.**
+- **Experimental issues found and fixed during the run (recorded so the
+  numbers can be trusted):**
+  1. **Stalled downloads.** HuggingFace's Xet transfer stalled at about
+     0.5 KB/s; plain HTTPS ran at about 1–2 MB/s. Downloads now use
+     `HF_HUB_DISABLE_XET=1`.
+  2. **Wrong thread hypothesis.** I first assumed slow embedding was caused
+     by thread over-subscription on the hybrid P/E-core CPU. Measuring
+     22/16/8/6/4 threads gave 4.6–9.1 chunks/s, best at 22, which disproved
+     it. The real cost is ≈ 2 × params × tokens FLOPs on a laptop CPU.
+  3. **bfloat16 weights.** Qwen3 loads bfloat16 weights by default, which
+     ran far slower on this CPU (a run went more than 2 h without
+     finishing). All models are now loaded in float32 explicitly, and only
+     Qwen3 was re-run.
+  4. **Corpus size reduced.** The benchmark corpus was cut from 12 to 6
+     chunks per paper, for every model alike, so the 0.6B model could
+     finish.
+  5. **Reranker base.** The rerank base is passed explicitly (`--base`) as
+     the *selected* model's hybrid, which is what production would rerank.
+- **Interpretation / caveats:**
+  - Silver labels are lexical by construction and favour BM25. The
+    reranker quality drop partly reflects 150-word abstract queries being
+    out of distribution for MS-MARCO-style cross-encoders.
+  - **Latency is decisive regardless:** CPU cross-encoders are too slow
+    for an interactive path here.
+  - Gold-set gates at M4 decide hybrid-vs-BM25 and any reranker.
+- **Alternatives considered:**
+  - MTEB leaderboard scores: a different domain and hardware.
+  - Hosted embedding/rerank APIs: no account, and a second vendor.
+  - Larger local models: memory and speed.
+  - Hand-labelled queries now: deferred to M4. The silver set gives
+    verified labels at zero labelling cost.
+- **Files affected:** `src/rag_papers/evaluation/__init__.py`,
+  `src/rag_papers/evaluation/metrics.py`, `scripts/benchmark_retrieval.py`,
+  `scripts/report_retrieval_benchmark.py`, `tests/test_eval_metrics.py`,
+  `tests/test_benchmark_selection.py`,
+  `docs/experiments/RETRIEVAL_BENCHMARK.md`,
+  `docs/experiments/retrieval_benchmark.json`, `pyproject.toml`,
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - `tests/test_eval_metrics.py` (3): recall, reciprocal rank, RRF fusion
+    and determinism, summarise.
+  - `tests/test_benchmark_selection.py` (5): best-eligible selection,
+    disqualification on embedding time and on query latency, tie → smaller
+    model, reranker gain and latency rules.
+  - Full suite: 117 passed. Ruff check and format: clean.
+  - The benchmark itself ran to completion for all 3 embedding models and
+    2 rerankers.
+- **Outcome:** Model choices backed by reproducible measurements on the
+  target hardware. Reranking was demoted from core to experiment; the
+  hybrid default is provisional.
