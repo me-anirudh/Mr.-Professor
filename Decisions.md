@@ -1811,3 +1811,28 @@ Entry template:
     `UniqueViolation` on the previous code and passes now.
   - `tests/test_index.py`: 17 passed.
 - **Outcome:** the corpus run can resume from its 656 committed vectors.
+
+## 2026-11-19 — `fix(index): make a no-op embedding run succeed with the real tokenizer`
+
+- **Context:** the first idempotency re-run on the real corpus was
+  recorded as `failed` with `IndexError`. Nothing was written or
+  changed; the row fingerprint was identical.
+  - The Hugging Face tokenizer raises on an empty batch.
+  - The fake embedder used in tests returned `[]`, so the idempotency
+    test passed on the fake but failed on the real model.
+- **Decision:**
+  - `SentenceTransformerEmbedder.count_tokens([])` returns `[]`, and the
+    indexer skips counting when there is no work.
+  - The fake embedder now raises on an empty batch, like the real one.
+  - The idempotency test asserts the no-op run's status is `succeeded`.
+- **Files affected:** `src/rag_papers/index/embedder.py`,
+  `src/rag_papers/index/indexer.py`, `tests/test_index.py`,
+  `Decisions.md`.
+- **Tests performed:**
+  - The tightened test fails on the previous indexer and passes now.
+  - The real-model test covers `count_tokens([])`.
+  - `tests/test_index.py`: 17 passed.
+  - Real corpus re-run: 0 candidates, `succeeded` in 0.4 s, exit 0,
+    with an identical fingerprint over chunk ids, input hashes and
+    vector values.
+- **Outcome:** idempotent re-runs are verified with the real model.

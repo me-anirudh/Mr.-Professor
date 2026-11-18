@@ -312,7 +312,8 @@ def embed_chunks(
                     "input_sha": sha256(model_input),
                 }
             )
-        for w, n in zip(work, embedder.count_tokens([w["input"] for w in work]), strict=True):
+        counts = embedder.count_tokens([w["input"] for w in work]) if work else []
+        for w, n in zip(work, counts, strict=True):
             w["tokens"] = n
         too_long = [w for w in work if w["tokens"] > cfg.max_input_tokens]
         invalid += [

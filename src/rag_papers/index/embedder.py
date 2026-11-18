@@ -88,6 +88,8 @@ class SentenceTransformerEmbedder:
         self.max_input_tokens = cfg.max_input_tokens
 
     def count_tokens(self, texts: list[str]) -> list[int]:
+        if not texts:  # the HF tokenizer raises IndexError on an empty batch
+            return []
         enc = self.model.tokenizer(texts, add_special_tokens=True, truncation=False)
         return [len(ids) for ids in enc["input_ids"]]
 

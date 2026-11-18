@@ -40,7 +40,8 @@ CFG = load_embedding_config(
 
 
 class FakeEmbedder:
-    """Deterministic unit vectors from a hash of the text; optional injected faults."""
+    """Deterministic unit vectors from a hash of the text; optional injected faults.
+    Like the real tokenizer, it rejects an empty batch (a no-op run must not call it)."""
 
     def __init__(self, cfg: EmbeddingConfig = CFG, dims: int | None = None, fail=None):
         self.name, self.revision = cfg.model_name, cfg.model_revision
@@ -51,6 +52,8 @@ class FakeEmbedder:
         self.fail = fail  # callable(call_no, texts) -> None or raises
 
     def count_tokens(self, texts):
+        if not texts:
+            raise IndexError("list index out of range")  # what the HF tokenizer does
         return [len(t.split()) + 2 for t in texts]
 
     def embed(self, texts):
@@ -209,6 +212,10 @@ def test_embed_validate_index_and_idempotent_rerun(conn) -> None:
     calls = emb.calls
     res2 = indexer.embed_chunks(conn, emb, CFG, log=lambda *_: None)
     assert res2.set_id == res.set_id and res2.counts["candidates"] == 0
+    assert (
+        conn.execute("SELECT status FROM embedding_runs ORDER BY id DESC LIMIT 1").fetchone()[0]
+        == "succeeded"
+    )
     assert emb.calls == calls and _count(conn, "SELECT count(*) FROM chunk_embeddings") == 11
 
 
@@ -523,6 +530,7 @@ def test_real_bge_small_embedder_matches_configuration(monkeypatch) -> None:
     q = emb.embed([cfg.query_instruction + "How do policies exploit reward models?"])[0]
     assert float(v[0] @ q) > float(v[1] @ q)
     assert emb.count_tokens(["reward hacking"])[0] == 4  # [CLS] reward hacking [SEP]
+    assert emb.count_tokens([]) == []  # the raw HF tokenizer raises on an empty batch
     with pytest.raises(ModelMismatchError):
         SentenceTransformerEmbedder(replace(cfg, dimensions=768))
 
