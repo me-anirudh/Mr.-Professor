@@ -132,8 +132,8 @@ question ─► query processor ─┬─► BM25 (pg_textsearch, top 50) ──
 | 4 | Text preprocessing | NFKC, de-hyphenation, diacritics, header/footer removal | page text → clean text | `rag_papers.ingest.normalize` | 6 | M2 |
 | 5 | Section identification | outline or font headings → section tree; region types | pages, outline → `sections` | `rag_papers.ingest.structure` | 6 | M2 |
 | 6 | Chunking | section-bounded child chunks, parent chunks, typed tables/captions/equations | sections → `chunks` | `rag_papers.ingest.chunk` | 8.1 | M2 |
-| 7 | Embedding generation | encode chunks (title › section prefix) | chunks → `chunk_embeddings` | `rag_papers.index.embed` | 5.5 | M3 |
-| 8 | Vector indexing | HNSW index maintenance, ef_search tuning | embeddings → index | migrations 0002 + `rag_papers.index` | 5.6 | M3 |
+| 7 | Embedding generation | encode chunks (title › section prefix) | chunks → `chunk_embeddings` | `rag_papers.index.indexer` | 5.5 | M3 (done, Phase 4) |
+| 8 | Vector indexing | HNSW index maintenance, ef_search tuning | embeddings → index | migration 0006 + `rag_papers.index` | 5.6 | M3 (done, Phase 4) |
 | 9 | Keyword indexing | BM25 (pg_textsearch) / GIN fallback | chunk text → index | migrations 0001, 0003 | 5.7 | M3 |
 | 10 | Hybrid retrieval | BM25 + vector top-k with SQL filters, RRF | query → ranked chunks | `rag_papers.retrieve` | 8.2 | M4 |
 | 11 | Query processing | filter parsing, follow-up rewriting | question + history → `Query` | `rag_papers.retrieve.query` | 8.2, 11 | M4/M5 |
@@ -308,6 +308,34 @@ requirement.
 - **Tested by:** migration tests against `pgserver` (now); `EXPLAIN` index-usage and
   HNSW-vs-exact recall tests against the Docker image (M3).
 - **Replace if:** never at this scale; would revisit only beyond millions of chunks.
+
+### 5.6.1 As implemented in Phase 4
+
+Implemented in `src/rag_papers/index/` and migration 0006. Measurements are in
+`docs/experiments/VECTOR_INDEX_BENCHMARK.md`. Where the code differs from 5.5–5.6 above,
+the code is authoritative:
+
+- **Model re-verified:** bge-small @ `5c38ec7c405e`, 384-d, CLS, normalised, 512 tokens,
+  MIT. It is checked at load time; a mismatch raises.
+- **Versioned embedding sets** replace the free-text `model_id`:
+  - One set is one immutable configuration (an identity hash over model, revision,
+    dimensions, distance, normalisation, pooling, length, input template and query
+    instruction), with at most one active set.
+  - The vector column is an untyped `vector`, bound to the set's dimensions by CHECK plus a
+    composite FK.
+  - The HNSW index is partial per set over `embedding::vector(dims)`, the
+    pgvector-documented pattern for mixed dimensions.
+  - A new model is built next to the active set and activated only after validation; the
+    previous set is retired, not deleted.
+- **Content-addressed cache** `(set, sha256(model input))`: Phase 3 reprocessing regenerates
+  chunk ids, and vectors are restored from the cache instead of being re-embedded.
+- **Query setting:** `hnsw.ef_search = 200`, not the default 40. Real questions gave recall
+  0.94 at 40 and 1.0 at 200.
+- **Per-paper search:** filters `chunk_embeddings.file_sha256` (exact, about 1 ms). This
+  works around the missing iterative scans in pgvector 0.6.
+- **Chunk counts:** the corpus has 28,000 child chunks, against the 10–20k estimated in 5.6.
+- **Not yet:** the BM25 index (0003) needs the production image. Reproducing the silver
+  benchmark via SQL and the hybrid evaluation belong to retrieval (Phase 5 / M4).
 
 ### 5.7 Keyword retrieval — BM25 via pg_textsearch 1.5.1 (fallback: built-in FTS)
 
@@ -753,7 +781,7 @@ Milestones are sequential unless noted; each ends with tests, docs and a commit.
 | M0 | Environment | — | WSL 2 + Docker running (owner), `docker compose up db`, migrations 0001–0003 applied | `0003` applies; `CREATE EXTENSION pg_textsearch` works; health check green | WSL install needs admin/reboot |
 | M1 | Extraction + metadata load (**done, Phase 3**) | 0001 | `rag_papers.ingest.extract`, quality gates, `documents/document_files/pages` loaded | 212/212 files loaded; fallback triggers on 2412.04984 pages; re-run is a no-op | gate thresholds mis-tuned |
 | M2 | Structure, normalisation, chunking (**done, Phase 3**) | M1 | sections, typed chunks, tables, captions, parent–child | no chunk crosses a section; refs/appendix/template tagged; checklist detected in the 4 known papers; token bounds hold | heading detection on 56 outline-less papers |
-| M3 | Indexing | M2, 0002, 0003 | embeddings for all chunks, HNSW + BM25 indexes | counts match; `EXPLAIN` uses indexes; HNSW recall ≥ 0.98 vs exact; silver benchmark reproduced via SQL within ±0.02 MRR | CPU embedding time |
+| M3 | Indexing (**dense part done, Phase 4**; BM25 index pending the production image) | M2, 0002, 0003 | embeddings for all chunks, HNSW + BM25 indexes | counts match; `EXPLAIN` uses indexes; HNSW recall ≥ 0.98 vs exact; silver benchmark reproduced via SQL within ±0.02 MRR | CPU embedding time |
 | M4 | Retrieval service | M3 | hybrid + RRF + filters; optional rerank stage; gold set v1 (≥ 80 questions) | gold Recall@10 and MRR reported; **hybrid ≥ BM25-only on gold** (else BM25-only default); reranker experiment adopted only if it beats fusion within 1.5 s | gold-set effort; silver/gold disagreement |
 | M5 | Generation + citations | M4, API key | Claude client (streaming, search_result, fallbacks), verifier, abstention | 100 % structural citation verification; injection cases pass; judged support ≥ target set at M4 | refusals on attack-related content; cost |
 | M6 | API + conversations + logging | M5 | FastAPI app, SSE, traces, health | contract + streaming tests; p95 retrieval latency recorded | event-loop blocking by CPU work |

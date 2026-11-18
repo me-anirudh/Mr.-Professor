@@ -4,12 +4,13 @@ A retrieval-augmented question-answering system over a corpus of about **212
 AI-safety research papers**. The goal is precise answers grounded in the
 papers, with citations a reader can verify.
 
-> **Status: Phase 3 (document ingestion) is complete.** All 212 papers are
+> **Status: Phase 4 (embeddings and vector storage) is complete.** All 212 papers are
 > extracted, structured, chunked and stored with block-level provenance
 > ([docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)).
 > The architecture and roadmap are in [ARCHITECTURE.md](ARCHITECTURE.md).
-> **Embedding, retrieval, generation, the API and the UI are not implemented
-> yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
+> All 28,000 child chunks are embedded and indexed in pgvector
+> ([docs/experiments/VECTOR_INDEX_BENCHMARK.md](docs/experiments/VECTOR_INDEX_BENCHMARK.md)).
+> **Retrieval, generation, the API and the UI are not implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## Capabilities
 
@@ -17,7 +18,7 @@ papers, with citations a reader can verify.
 |------------|--------|
 | Robust ingestion of research-paper PDFs (text, sections, tables, OCR fallback, metadata with provenance) | Implemented (Phase 3) |
 | Structure-aware parent–child chunking | Implemented (Phase 3) |
-| Embedding and vector indexing | Not yet implemented |
+| Embedding and vector indexing (versioned sets, HNSW) | Implemented (Phase 4) |
 | Hybrid retrieval and reranking | Not yet implemented |
 | Grounded answer generation with paper- and passage-level citations | Not yet implemented |
 | Evaluation harness (retrieval and answer quality) | Not yet implemented |
@@ -103,6 +104,17 @@ Settings (quality gate, OCR, chunk sizes) can be overridden with
 `--config file.toml` (`[gate]` and `[chunk]` tables). Any change to the
 settings or the parser or chunker version triggers reprocessing.
 
+## Embeddings and vector index (Phase 4)
+
+```bash
+python -m pip install -e ".[index]"                        # local embedding runtime
+HF_HUB_OFFLINE=1 python -m rag_papers.index embed --activate  # incremental; builds + validates the index
+python -m rag_papers.index status                          # sets, coverage, recent runs
+python -m rag_papers.index verify --recall                 # storage checks + HNSW recall/latency
+python -m rag_papers.index prune --inactive-files          # dry run; add --yes to delete
+HF_HUB_OFFLINE=1 python scripts/benchmark_vector_store.py  # -> docs/experiments/vector_index_benchmark.json
+```
+
 ## Retrieval benchmark (Phase 2 experiment)
 
 ```bash
@@ -128,7 +140,7 @@ python scripts/check_repo_hygiene.py   # after `git add`; blocks secrets, PDFs, 
 
 ```
 .
-├── src/rag_papers/          # Package: config, profiling/, evaluation/, db/, ingest/ (Phase 3)
+├── src/rag_papers/          # Package: config, profiling/, evaluation/, db/, ingest/, index/
 ├── scripts/                 # CLIs: profiling, parser comparison, retrieval benchmark, hygiene
 ├── db/migrations/           # Versioned SQL schema (PostgreSQL + pgvector + pg_textsearch)
 ├── deploy/                  # Docker Compose + PostgreSQL image (pgvector, pg_textsearch)

@@ -1885,3 +1885,30 @@ Entry template:
   `src/rag_papers/index/config.py`, `pyproject.toml`, `Decisions.md`.
 - **Tests performed:** the benchmark ran to completion; ruff is clean.
 - **Outcome:** the index configuration is backed by measurement.
+
+## 2026-11-19 — `docs: record phase 4 completion, verified index statistics and phase 5 handoff`
+
+- **Context:** Phase 4 has ended. The docs described embeddings as
+  planned rather than implemented.
+- **Decision:**
+  - **PROJECT_STATE.md:** the phase status, verified embedding and index
+    statistics, commits, limitations, resume steps and the Phase 5
+    handoff (the exact dense-search SQL, the per-paper path, joins for
+    citations, default exclusions).
+  - **ARCHITECTURE.md:** a new §5.6.1 describing the implemented design
+    and its deviations: versioned sets, partial per-set HNSW, the cache,
+    `ef_search = 200`, per-paper search via `file_sha256`, and 28,000
+    chunks instead of the estimated 10–20k. M3's dense part is marked
+    done.
+  - **README:** the status and index commands.
+- **Verification behind the docs:**
+  - `python -m rag_papers.index verify` passes every check on set 1
+    (active): 28,000 of 28,000 embedded, 0 failed, 0 missing.
+  - The Phase 3 provenance audit still passes.
+  - The idempotent re-run, the resume after interruption and the cache
+    restore after reprocessing were all measured on the real corpus.
+  - Full suite: 169 passed.
+- **Files affected:** `PROJECT_STATE.md`, `ARCHITECTURE.md`,
+  `README.md`, `Decisions.md`.
+- **Outcome:** Phase 4 is complete. Phase 5 starts from the handoff in
+  PROJECT_STATE.md.
