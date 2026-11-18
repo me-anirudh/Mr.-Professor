@@ -4,20 +4,19 @@ A retrieval-augmented question-answering system over a corpus of about **212
 AI-safety research papers**. The goal is precise answers grounded in the
 papers, with citations a reader can verify.
 
-> **Status: Phase 2 (architecture and technology selection) is complete.**
-> The architecture, technology decisions and implementation roadmap are in
-> [ARCHITECTURE.md](ARCHITECTURE.md). Model choices are backed by a measured
-> benchmark ([docs/experiments/RETRIEVAL_BENCHMARK.md](docs/experiments/RETRIEVAL_BENCHMARK.md)).
-> The database schema, migrations, service configuration and Docker scaffolding
-> exist and are tested. **The ingestion, retrieval and generation pipelines are
-> not implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
+> **Status: Phase 3 (document ingestion) is complete.** All 212 papers are
+> extracted, structured, chunked and stored with block-level provenance
+> ([docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)).
+> The architecture and roadmap are in [ARCHITECTURE.md](ARCHITECTURE.md).
+> **Embedding, retrieval, generation, the API and the UI are not implemented
+> yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
 
-## Expected capabilities (planned, not yet implemented)
+## Capabilities
 
 | Capability | Status |
 |------------|--------|
-| Robust ingestion of research-paper PDFs (text, sections, metadata) | Not yet implemented |
-| Structure-aware chunking | Not yet implemented |
+| Robust ingestion of research-paper PDFs (text, sections, tables, OCR fallback, metadata with provenance) | Implemented (Phase 3) |
+| Structure-aware parent–child chunking | Implemented (Phase 3) |
 | Embedding and vector indexing | Not yet implemented |
 | Hybrid retrieval and reranking | Not yet implemented |
 | Grounded answer generation with paper- and passage-level citations | Not yet implemented |
@@ -81,6 +80,29 @@ docker compose -f deploy/docker-compose.yml --env-file .env up -d db   # needs D
 python -m rag_papers.db.migrate                                         # applies db/migrations/
 ```
 
+## Document ingestion (Phase 3)
+
+Reads `DATASET_DIR` read-only and writes to `DATABASE_URL`. While Docker is
+unavailable, the development database is a local pgserver instance:
+`DATABASE_URL=pgserver:./data/pgdb` (git-ignored).
+
+```bash
+python -m rag_papers.db.migrate                       # apply db/migrations/
+HF_HUB_OFFLINE=1 python -m rag_papers.ingest run      # incremental; unchanged files are skipped
+python -m rag_papers.ingest run --only 2412.04984 --force   # reprocess selected papers
+python -m rag_papers.ingest status                    # per-status counts, failures
+python -m rag_papers.ingest report                    # -> docs/ingestion/INGESTION_REPORT.md + .json
+python -m rag_papers.ingest inspect doc 2412.04984    # sections, pages, warnings
+python -m rag_papers.ingest inspect chunk <chunk_id>  # chunk text with its source blocks
+python -m rag_papers.ingest inspect page 2412.04984 3 # raw vs clean text, extractor, gate
+python -m rag_papers.ingest metadata show 2412.04984  # every value with its source
+python -m rag_papers.ingest metadata set 2412.04984 venue '"NeurIPS 2025"' --note "checked"  # JSON value
+```
+
+Settings (quality gate, OCR, chunk sizes) can be overridden with
+`--config file.toml` (`[gate]` and `[chunk]` tables). Any change to the
+settings or the parser or chunker version triggers reprocessing.
+
 ## Retrieval benchmark (Phase 2 experiment)
 
 ```bash
@@ -93,7 +115,7 @@ python scripts/report_retrieval_benchmark.py   # -> docs/experiments/RETRIEVAL_B
 
 ## Running checks
 
-There is no RAG application to run yet. The quality gates are:
+There is no question-answering application to run yet. The quality gates are:
 
 ```bash
 python -m ruff check .
@@ -106,11 +128,11 @@ python scripts/check_repo_hygiene.py   # after `git add`; blocks secrets, PDFs, 
 
 ```
 .
-├── src/rag_papers/          # Package: config, profiling/ (Phase 1), evaluation/, db/ (Phase 2)
+├── src/rag_papers/          # Package: config, profiling/, evaluation/, db/, ingest/ (Phase 3)
 ├── scripts/                 # CLIs: profiling, parser comparison, retrieval benchmark, hygiene
 ├── db/migrations/           # Versioned SQL schema (PostgreSQL + pgvector + pg_textsearch)
 ├── deploy/                  # Docker Compose + PostgreSQL image (pgvector, pg_textsearch)
-├── docs/                    # DATASET_PROFILE.md, dataset/, experiments/ (generated reports)
+├── docs/                    # DATASET_PROFILE.md, dataset/, experiments/, ingestion/ (reports)
 ├── tests/                   # pytest suite
 ├── data/                    # Git-ignored generated artifacts (only README tracked)
 ├── pyproject.toml           # Packaging, dependencies, ruff and pytest config

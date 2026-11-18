@@ -1646,3 +1646,38 @@ Entry template:
   - Reprocessing the 4 papers gives `template` sections in all 4.
 - **Outcome:** the M2 checklist criterion is met. A full corpus re-run
   follows.
+
+## 2026-11-18 — `docs: record phase 3 completion, refreshed report and phase 4 handoff`
+
+- **Context:** Phase 3 has ended. The docs still described Phase 2 and
+  planned rather than implemented ingestion.
+- **Decision:**
+  - Regenerate the ingestion report after run 7, with parser and
+    chunker at 1.0.2.
+  - **PROJECT_STATE.md:** record the phase status, verified results,
+    weak spots, limitations, commits, resume steps and the Phase 4
+    handoff.
+  - **ARCHITECTURE.md:** add §6.1 with the implemented design and its
+    deviations from the plan. The deviations are:
+    - `dict` blocks are the primary extraction;
+    - selective OCR at 10% image coverage;
+    - NFC instead of NFKC normalisation;
+    - equations stay inline;
+    - a 12% zone for page numbers;
+    - extra tables;
+    - measured chunk sizes;
+    - pgserver as the development database.
+    M1 and M2 are marked done.
+  - **README:** the status and ingestion commands.
+- **Verification behind the docs:**
+  - Run 7: 208 processed plus 4 unchanged = 212, 0 failed.
+  - Run 8: 212 unchanged, with identical row counts.
+  - The provenance audit passes on all 28,000 child chunks.
+  - The dataset is byte-identical before and after.
+  - 5 template sections: the 4 known NeurIPS checklists plus the
+    AISTATS checklist in 2502.05163, checked by reading it.
+- **Files affected:** `README.md`, `PROJECT_STATE.md`,
+  `ARCHITECTURE.md`, `docs/ingestion/*`, `Decisions.md`.
+- **Tests performed:** documentation only. Full suite: 151 passed.
+- **Outcome:** Phase 3 is complete. Phase 4 starts from the handoff in
+  PROJECT_STATE.md.

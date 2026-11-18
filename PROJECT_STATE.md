@@ -3,7 +3,7 @@
 Persistent project memory. Read this first when resuming work. It is updated
 at every major milestone and at the end of every phase.
 
-_Last updated: 2026-11-17, end of Phase 2._
+_Last updated: 2026-11-18, end of Phase 3._
 
 ## Objective
 
@@ -16,9 +16,8 @@ evaluated.
 - **Phase 0 (foundation): complete.**
 - **Phase 1 (dataset intelligence and forensic analysis): complete.**
 - **Phase 2 (architecture and technology selection): complete.**
-- **Next: Phase 3, implementation of milestones M0–M1** (environment, then
-  extraction and metadata loading), following the `ARCHITECTURE.md` §18
-  roadmap.
+- **Phase 3 (document ingestion pipeline, roadmap M1–M2): complete.**
+- **Next: Phase 4, indexing and retrieval (M3–M4).** Not started.
 
 ## Dataset: verified findings
 
@@ -101,7 +100,7 @@ Sample: 8 papers, first ≤40 pages each.
 |-------|----------|----------|
 | Backend / API | Python 3.11, FastAPI (M6) | Single-language stack; async SSE |
 | Orchestration | Custom typed pipeline; no LangChain or LlamaIndex | Custom quality gates and citations; per-stage traces |
-| Parsing | PyMuPDF plain text, a per-page quality gate with pypdf fallback, PyMuPDF `find_tables` on caption pages; no OCR | Phase 1 |
+| Parsing | PyMuPDF `dict` blocks, a per-page quality gate with pypdf / plain-text fallback, `find_tables` on caption pages, selective RapidOCR on image-only pages (Phase 3) | Phase 1, Phase 3 run |
 | Database | PostgreSQL 17 + pgvector 0.8.7 (HNSW, cosine) | Mandated; one transactional store |
 | Lexical | pg_textsearch 1.5.1 BM25 (built-in FTS fallback) | Strongest silver retriever (mean MRR@10 0.939) |
 | Embeddings | `BAAI/bge-small-en-v1.5` (384-d, local CPU) | Pre-registered rule; ties bge-base at 2.4× the speed |
@@ -148,6 +147,74 @@ Sample: 8 papers, first ≤40 pages each.
     pg_textsearch), statically validated only.
   - `rag_papers.evaluation.metrics`: Recall@k, MRR and RRF, tested.
 
+- **Phase 3 (ingestion, `src/rag_papers/ingest/`):**
+  - Discovery, gated extraction, selective OCR, tables, block
+    classification, NFC normalisation with raw text kept, section
+    structuring, metadata with provenance and parent–child chunking.
+  - An incremental, resumable runner with a CLI, the ingestion report
+    and a provenance audit.
+  - Migrations 0004–0005.
+  - A chunking experiment (`docs/experiments/CHUNKING_EXPERIMENT.md`).
+
+## Ingestion: verified results (Phase 3)
+
+Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
+(generated from the database; parser 1.0.2, chunker 1.0.2).
+
+- **Documents:** 212/212 processed, **0 failed**, 0 unsupported or
+  duplicate. PDF classes: 209 digital, 3 mixed.
+- **Rows:**
+
+  | Table | Rows |
+  |---|---|
+  | pages | 6,343 |
+  | sections | 6,966 |
+  | blocks | 154,931 |
+  | child chunks | 28,000 |
+  | parent chunks | 8,251 |
+  | metadata values | 3,652 |
+  | warnings | 156 |
+
+- **Chunk sizes:** child chunks have mean 201, p95 313 and max 400
+  tokens; the max equals the configured limit.
+- **Extraction:**
+  - Per page: 6,274 pymupdf-dict, 64 pypdf, 2 plain-text fallback,
+    3 OCR.
+  - 112 pages failed the gate and are flagged; their text is kept.
+- **Run times on this laptop:**
+  - Full run: 1,396 s (run 1) to 5,444 s (run 4). The longer runs were
+    on battery, with the CPU held at 1.4 GHz. Run 7 (final versions,
+    208 files) took 1,477 s.
+  - Unchanged re-run: 1.5 s.
+- **Verified:**
+  - **Idempotency:** a re-run gives 212 unchanged and identical row
+    counts.
+  - **Dataset untouched:** all 212 files have identical SHA-256, size
+    and mtime before and after runs 3–8.
+  - **Provenance audit:** `scripts/audit_chunk_provenance.py` passes on
+    all 28,000 child chunks.
+  - **Crash durability:** covered by a test, not by a real crash of a
+    corpus run.
+- **Weak spots (all still processed, flagged in `ingestion_warnings`):**
+  - **2412.04984:** 56 fallback pages, the known MuPDF loss; pypdf
+    recovered the text.
+  - **Degraded text:** fallback text is still fragmented on one page
+    each of 1805.00899, 2605.12798 and 2605.16282.
+  - **High garbage ratio:** 14 papers, notably 2410.01212 (13 pages) and
+    2610.01995 (11 pages).
+  - **OCR:** 3 image-only pages (2209.10652 p33, 2512.18311 p90,
+    2602.21012 p1).
+  - **No bibliography section detected:** 16 papers.
+  - **Outline mismatch:** 4 papers with < 50% of outline entries matched
+    fall back to heuristic headings.
+- **Template sections:** 5 checklists are tagged `template` (61 chunks,
+  excluded from default retrieval): the 4 NeurIPS checklists Phase 1 found
+  plus an AISTATS reproducibility checklist (2502.05163).
+- **Metadata:** title, authors, year, abstract, categories and arXiv
+  version are resolved for 100% of papers. Coverage is lower for venue
+  (48%), keywords (13%), DOI (4%) and publisher (0%). These fields are
+  left missing, never guessed.
+
 ## Key decisions (details in Decisions.md and ARCHITECTURE.md §5)
 
 1. The dataset is read-only and outside the repo. Metadata has two layers
@@ -169,14 +236,20 @@ Sample: 8 papers, first ≤40 pages each.
 
 - Branch `main`. No remote is configured, and nothing has been pushed.
 - Repo-local identity: `Aasthik`.
-- Phase 2 commits (oldest first):
-  1. `build(deploy): add PostgreSQL 17 + pgvector + pg_textsearch compose scaffolding`
-  2. `feat(db): add pgvector schema migrations, migration runner and service settings`
-  3. `feat(eval): add retrieval metrics and model-selection benchmark`
-  4. `docs(architecture): document phase 2 architecture, technology decisions and roadmap`
-     (the commit that adds this file's current version)
-- After commit 4 the working tree is expected to be clean. Always verify
-  with `git status`.
+- Phase 3 commits (oldest first):
+  1. `feat(db): add ingestion tracking, block provenance and metadata provenance schema`
+  2. `feat(ingest): add document discovery and versioned ingestion configuration`
+  3. `feat(ingest): add gated extraction, selective OCR, tables, block classification, normalisation and section structuring`
+  4. `feat(ingest): add provenance-tracked metadata extraction and structure-aware parent-child chunking`
+  5. `feat(ingest): add incremental, checkpointed ingestion runner with storage, reports and CLI`
+  6. `perf(ingest): choose chunk size and overlap from a measured experiment`
+  7. `fix(ingest): classify near-margin page numbers and record partially included blocks`
+  8. `fix(ingest): make per-document checkpoints durable and keep workers busy`
+  9. `docs(ingest): add the verified full-corpus ingestion report`
+  10. `fix(ingest): detect checklist headings the outline omits as template sections`
+  11. `docs: record phase 3 completion, refreshed report and phase 4 handoff`
+     (the commit that adds this version)
+- Always verify with `git status`.
 
 ## Blockers (need the owner)
 
@@ -212,38 +285,69 @@ Sample: 8 papers, first ≤40 pages each.
   blind to 2412.04984's lost pages, and the Docling timings were
   contaminated by concurrent jobs.
 - **No automatic pre-commit hook:** run the checks manually.
+- **Phase 3 limitations:**
+  - Two bare page numbers remain inside an OCR block (2512.18311 p90)
+    and a detected table cell (2610.01365 p7).
+  - Tables are only searched on pages with a table caption, so tables
+    without a caption are kept as text blocks.
+  - Equations stay inline as linearised text; there is no LaTeX
+    recovery.
+  - Reading order on complex layouts follows MuPDF's block order.
+  - Heading detection is heuristic for 59 papers.
+  - The dev database is pgserver (PG 16.2 + pgvector 0.6.2). The
+    production image (PG 17 + pg_textsearch) is still untested
+    (blocked on WSL).
+- **Runner throughput:** a single huge paper is processed by one worker
+  (no intra-document parallelism). On battery the full run took up to
+  91 minutes.
 
 ## How to resume (exact steps)
 
 ```bash
 cd C:/Users/aasth/RAG
-git status && git log --oneline | head -6       # clean tree; latest = phase 2 docs commit
+git status && git log --oneline | head -10      # clean tree; latest = phase 3 docs commit
 .venv/Scripts/python -m pip install -e ".[dev,profiling]"
-.venv/Scripts/python -m pytest                   # expect all tests passing (pgserver-backed DB tests included)
-# Optional, to re-run the model benchmark (≈ 1–2 h on this CPU):
-#   pip install -e ".[retrieval-eval]"; set HF_HUB_DISABLE_XET=1; see README "Retrieval benchmark"
+.venv/Scripts/python -m pytest                   # expect 151 passed (pgserver-backed DB tests included)
+# .env: DATASET_DIR=..., DATABASE_URL=pgserver:./data/pgdb (dev DB, git-ignored)
+HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.ingest run   # 212 unchanged in seconds
+.venv/Scripts/python scripts/audit_chunk_provenance.py           # expect "all checks passed"
 ```
 
-Read, in order: `PROJECT_STATE.md` → `ARCHITECTURE.md` (§3–§10, §16, §18) →
-`docs/experiments/RETRIEVAL_BENCHMARK.md` → `docs/DATASET_PROFILE.md` →
-`Decisions.md` → `CODE_UNDERSTANDING.md`.
+If `data/pgdb` is missing, the same `run` command rebuilds it from the PDFs
+(about 25 min on mains power).
 
-## Next phase: Phase 3 (start of implementation)
+Read, in order: `PROJECT_STATE.md` → `ARCHITECTURE.md` (§6–§8, §16, §18) →
+`docs/ingestion/INGESTION_REPORT.md` → `docs/experiments/CHUNKING_EXPERIMENT.md`
+→ `Decisions.md` → `CODE_UNDERSTANDING.md`.
 
-1. **M0 (environment):**
-   - The owner installs WSL 2.
-   - `docker compose -f deploy/docker-compose.yml --env-file .env up -d db`
-   - `python -m rag_papers.db.migrate`
-   - **Accept when:** 0001–0003 are applied and `pg_textsearch` loads.
-2. **M1 (extraction + metadata load):**
-   - **Build:** `rag_papers.ingest` implementing the `PageExtractor`
-     Protocol. That covers PyMuPDF plain text, the per-page gate
-     (structured/plain ≥ 0.5, one-char lines ≤ 0.5, garbage ≤ 0.01) and the
-     pypdf fallback. Load `documents`, `document_files` and `pages` inside an
-     `ingestion_runs` record.
-   - **Accept when:** 212/212 papers are loaded, the fallback triggers on
-     2412.04984's lost pages, and a re-run changes nothing.
-   - **Tests:** synthetic PDFs, plus an end-to-end run on pgserver while
-     Docker is unavailable.
-3. **Then M2 (structure and chunking) and M3 (indexing)** per the roadmap.
-   Each milestone ends with tests, docs and a commit.
+## Next phase: Phase 4 (indexing and retrieval: M3–M4)
+
+**Inputs Phase 4 can rely on:**
+- Child chunks: `chunks.chunk_type <> 'parent'`, 28,000 rows. Each has:
+  - `text`, `token_count` (bge-small tokenizer, ≤ 400), `section_path`,
+    `page_start`/`page_end`, `block_start`/`block_end`;
+  - `metadata.block_ordinals`, plus `partial_blocks` where applicable;
+  - `parent_chunk_id`, which points at the parent chunk.
+- Filterable chunk types: `reference`, `appendix` and `template` are
+  meant to be excluded from default retrieval.
+- Paper metadata: use the `document_metadata_resolved` view (one value
+  per field, highest-priority source).
+- Citations: map chunk → `document_files` (file version) → pages and
+  sections.
+
+**M3 (indexing):**
+- Embed child chunks with `BAAI/bge-small-en-v1.5`, with the prefix
+  `title › section path` (ARCHITECTURE §8.1), into `chunk_embeddings`.
+- Build the HNSW index.
+- Add the BM25 index once the production DB runs; until then use the
+  built-in FTS (the `tsv` column already exists).
+- **Accept when:** counts match the 28,000 child chunks and `EXPLAIN`
+  uses the indexes.
+
+**M4 (retrieval):**
+- Hybrid retrieval with RRF, plus filters.
+- A gold set of at least 80 questions.
+- Report Recall@10 and MRR.
+
+**Not done in Phase 3 (by design):** embeddings, BM25 queries, reranking,
+LLM generation, API and UI.

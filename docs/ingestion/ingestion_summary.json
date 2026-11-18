@@ -7,11 +7,11 @@
   "empty": 1425,
   "equation": 13091,
   "footnote": 1070,
-  "heading": 6727,
+  "heading": 6731,
   "margin": 7249,
   "ocr_text": 157,
-  "paragraph": 86684,
-  "reference": 19230,
+  "paragraph": 86719,
+  "reference": 19191,
   "table": 1530,
   "table_cell": 10877
  },
@@ -25,15 +25,15 @@
  "chunk_types": {
   "abstract": 452,
   "algorithm": 74,
-  "appendix": 7423,
+  "appendix": 7384,
   "body": 11052,
   "figure_caption": 2252,
   "front_matter": 260,
   "ocr_text": 7,
-  "parent": 8250,
-  "reference": 3930,
+  "parent": 8251,
+  "reference": 3925,
   "table": 2533,
-  "template": 17
+  "template": 61
  },
  "chunks_per_paper": {
   "count": 212,
@@ -48,7 +48,7 @@
  "files_seen": 212,
  "gate_failed_pages": 112,
  "heading_sources": {
-  "canonical": 435,
+  "canonical": 439,
   "font_heuristic": 1597,
   "outline": 4695,
   "synthetic": 235
@@ -182,10 +182,10 @@
  "papers_heuristic_headings": 59,
  "papers_with_references_section": 196,
  "parent_chunk_tokens": {
-  "count": 8250,
+  "count": 8251,
   "max": 1500,
-  "mean": 682.8,
-  "p50": 524,
+  "mean": 682.7,
+  "p50": 525,
   "p95": 1487
  },
  "pdf_class": {
@@ -199,7 +199,7 @@
   "body": 3625,
   "front_matter": 212,
   "references": 311,
-  "template": 1
+  "template": 5
  },
  "source_status": {
   "unchanged": 212
@@ -229,7 +229,7 @@
   }
  ],
  "versions": {
-  "1.0.1+08dcbc419c75 / 1.0.2+ffc8a23020a0": 212
+  "1.0.2+08dcbc419c75 / 1.0.2+ffc8a23020a0": 212
  },
  "warnings_by_code": [
   {

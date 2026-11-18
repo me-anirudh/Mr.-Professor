@@ -226,7 +226,8 @@ limitations · how it is tested · replacement triggers.
   in M2); pymupdf4llm full-page Markdown (good headings/tables but `<sup>`/U+FFFD artefacts
   in equations, shares MuPDF's structured-text loss); GROBID (excellent references/metadata,
   multi-GB Java service; metadata is already authoritative from arXiv); OCR engines (DR-4:
-  not needed).
+  not needed as a primary path; Phase 3 added **selective** RapidOCR for the 3 image-only
+  pages the corpus run found, see §6.1).
 - **Licensing:** PyMuPDF is **AGPL-3.0**. Acceptable for a privately run tool; if the system
   is ever distributed or offered as a network service to third parties, either comply
   (publish source) or replace with pypdfium2 (Apache-2.0/BSD) + pypdf.
@@ -445,6 +446,34 @@ Offline, CLI-driven (`python -m rag_papers.ingest …`, M1–M3), idempotent:
 
 Re-ingesting a changed PDF inserts a new `document_files` row, flips `is_active`, and
 cascades old chunks out — citations in stored answers keep their `cited_text` snapshot.
+
+### 6.1 As implemented in Phase 3 (deviations from the plan above)
+
+Implemented in `src/rag_papers/ingest/` (roadmap M1–M2); results in
+`docs/ingestion/INGESTION_REPORT.md`. Where the code differs from the plan, the code is
+authoritative:
+
+| Plan (above) | Implemented | Why |
+|---|---|---|
+| Plain text + `dict` spans | `dict` blocks are primary (reading order, fonts, bboxes); plain text only as a gate reference and fallback | Block provenance needs bboxes and fonts per block |
+| No OCR (DR-4) | **Selective OCR** (RapidOCR, bundled models): pages with < 50 text chars and ≥ 10 % image coverage; OCR lines are appended, existing text is kept | 3 figure-only pages had text only in images; their coverage was 38–45 %, so a 50 % threshold missed them |
+| NFKC normalisation | **NFC**, plus explicit ligature, detached-accent and invisible-character fixes; de-hyphenation decided by the document's own vocabulary | NFKC rewrites mathematical symbols and super/subscripts |
+| Equations as their own chunks | Equations stay **inline** in the preceding text unit; display equations are `equation` blocks | A bare equation is not meaningful as a retrieval unit |
+| Page numbers removed | Removed as `margin` blocks: repeating headers/footers within 8 % of the edge, bare page numbers within 12 % | Corpus audit: 57 papers had page numbers at 8–12 % |
+| Headings from outline, else font heuristic | Outline → canonical headings (Abstract, References…, checklist headings missing from the outline) → heuristic (arabic, roman (caps), letter numbering; bold, italic, caps, size) | Outlines often omit References; IEEE uses roman/italic headings |
+| `ingestion_runs` + `pages` | Adds `source_files`, `blocks` (raw and normalised text per block), `document_metadata` (provenance, priority view), `ingestion_warnings` (migrations 0004–0005) | Provenance from chunk → blocks → page/bbox; metadata never guessed |
+| Chunk size ≈ 200–350 | target 300 / max 400 / overlap 0 / parent ≤ 1,500 tokens (bge-small tokenizer) | `docs/experiments/CHUNKING_EXPERIMENT.md` |
+| Docker Postgres 17 | Dev and tests use **pgserver** (PG 16.2 + pgvector 0.6.2), `DATABASE_URL=pgserver:./data/pgdb` | WSL is not installed; the production image is unchanged |
+
+**Reliability:**
+- **Durable checkpoints:** the connection runs in autocommit and each
+  document is stored in its own transaction.
+- **Version-aware re-runs:** an unchanged SHA-256 with the same parser
+  and chunker version tags (each a version plus a config hash) is
+  skipped; any change reprocesses.
+- **Retries:** transient errors are retried with backoff; extraction
+  errors are permanent and recorded as `failed`.
+- **Parallelism:** workers take files from a bounded window.
 
 ## 7. Storage architecture and data model
 
@@ -719,8 +748,8 @@ Milestones are sequential unless noted; each ends with tests, docs and a commit.
 | # | Milestone | Depends on | Deliverables | Acceptance criteria | Key risks |
 |---|-----------|------------|--------------|---------------------|-----------|
 | M0 | Environment | — | WSL 2 + Docker running (owner), `docker compose up db`, migrations 0001–0003 applied | `0003` applies; `CREATE EXTENSION pg_textsearch` works; health check green | WSL install needs admin/reboot |
-| M1 | Extraction + metadata load | 0001 | `rag_papers.ingest.extract`, quality gates, `documents/document_files/pages` loaded | 212/212 files loaded; fallback triggers on 2412.04984 pages; re-run is a no-op | gate thresholds mis-tuned |
-| M2 | Structure, normalisation, chunking | M1 | sections, typed chunks, tables, captions, parent–child | no chunk crosses a section; refs/appendix/template tagged; checklist detected in the 4 known papers; token bounds hold | heading detection on 56 outline-less papers |
+| M1 | Extraction + metadata load (**done, Phase 3**) | 0001 | `rag_papers.ingest.extract`, quality gates, `documents/document_files/pages` loaded | 212/212 files loaded; fallback triggers on 2412.04984 pages; re-run is a no-op | gate thresholds mis-tuned |
+| M2 | Structure, normalisation, chunking (**done, Phase 3**) | M1 | sections, typed chunks, tables, captions, parent–child | no chunk crosses a section; refs/appendix/template tagged; checklist detected in the 4 known papers; token bounds hold | heading detection on 56 outline-less papers |
 | M3 | Indexing | M2, 0002, 0003 | embeddings for all chunks, HNSW + BM25 indexes | counts match; `EXPLAIN` uses indexes; HNSW recall ≥ 0.98 vs exact; silver benchmark reproduced via SQL within ±0.02 MRR | CPU embedding time |
 | M4 | Retrieval service | M3 | hybrid + RRF + filters; optional rerank stage; gold set v1 (≥ 80 questions) | gold Recall@10 and MRR reported; **hybrid ≥ BM25-only on gold** (else BM25-only default); reranker experiment adopted only if it beats fusion within 1.5 s | gold-set effort; silver/gold disagreement |
 | M5 | Generation + citations | M4, API key | Claude client (streaming, search_result, fallbacks), verifier, abstention | 100 % structural citation verification; injection cases pass; judged support ≥ target set at M4 | refusals on attack-related content; cost |

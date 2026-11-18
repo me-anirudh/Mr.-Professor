@@ -11,7 +11,7 @@
 | Active processed documents | 212 |
 | Superseded file versions | 0 |
 | PDF class | digital: 209, mixed: 3 |
-| Parser / chunker versions | `1.0.1+08dcbc419c75 / 1.0.2+ffc8a23020a0`: 212 |
+| Parser / chunker versions | `1.0.2+08dcbc419c75 / 1.0.2+ffc8a23020a0`: 212 |
 
 ### Failed documents
 
@@ -29,7 +29,7 @@ None.
 | Extractor used per page | pymupdf-dict: 6,274, pypdf: 64, rapidocr: 3, pymupdf-text: 2 |
 | Page classes | image_only: 3, text: 6,340 |
 | Pages failing the quality gate (fallback/garbage/OCR failure) | 112 |
-| Blocks by type | paragraph: 86,684, reference: 19,230, equation: 13,091, table_cell: 10,877, margin: 7,249, heading: 6,727, caption: 3,614, code: 3,045, table: 1,530, empty: 1,425, footnote: 1,070, arxiv_stamp: 205, ocr_text: 157, duplicate: 27 |
+| Blocks by type | paragraph: 86,719, reference: 19,191, equation: 13,091, table_cell: 10,877, margin: 7,249, heading: 6,731, caption: 3,614, code: 3,045, table: 1,530, empty: 1,425, footnote: 1,070, arxiv_stamp: 205, ocr_text: 157, duplicate: 27 |
 
 ### Pages with little or no usable text
 
@@ -43,9 +43,9 @@ None.
 
 | Measure | Value |
 |---|---|
-| Section heading sources | outline: 4,695, font_heuristic: 1,597, canonical: 435, synthetic: 235 |
+| Section heading sources | outline: 4,695, font_heuristic: 1,597, canonical: 439, synthetic: 235 |
 | Papers using heuristic headings | 59 |
-| Section types | body: 3,625, appendix: 2,528, references: 311, front_matter: 212, abstract: 197, acknowledgments: 88, template: 1 |
+| Section types | body: 3,625, appendix: 2,528, references: 311, front_matter: 212, abstract: 197, acknowledgments: 88, template: 5 |
 | Papers with a bibliography section | 196 |
 
 ## Chunks
@@ -53,10 +53,10 @@ None.
 | Measure | Value |
 |---|---|
 | Child chunks (count / mean / p50 / p95 / max tokens) | 28,000 / 201.2 / 225 / 313 / 400 |
-| Parent chunks (count / mean / max tokens) | 8,250 / 682.8 / 1500 |
+| Parent chunks (count / mean / max tokens) | 8,251 / 682.7 / 1500 |
 | Child chunks per paper (median / mean / max) | 111 / 132.1 / 1014 |
 | Child chunks that are a split paragraph | 2462 |
-| Chunk types | body: 11,052, parent: 8,250, appendix: 7,423, reference: 3,930, table: 2,533, figure_caption: 2,252, abstract: 452, front_matter: 260, algorithm: 74, template: 17, ocr_text: 7 |
+| Chunk types | body: 11,052, parent: 8,251, appendix: 7,384, reference: 3,925, table: 2,533, figure_caption: 2,252, abstract: 452, front_matter: 260, algorithm: 74, template: 61, ocr_text: 7 |
 
 ## Metadata coverage
 
