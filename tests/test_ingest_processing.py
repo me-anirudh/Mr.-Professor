@@ -229,3 +229,24 @@ def test_bare_page_numbers_near_margin_are_margins() -> None:
     doc = ExtractedDocument(src, 2, "digital", pages, blocks, [], {})
     classify_blocks(doc)
     assert [b.block_type for b in blocks] == ["paragraph", "margin", "margin", "paragraph"]
+
+
+def test_checklist_heading_missing_from_outline_is_template(tmp_path: Path) -> None:
+    """A bold 'NeurIPS Paper Checklist' block inside the appendix, absent from the outline,
+    starts a template section (excluded from default retrieval)."""
+    (tmp_path / "2401.00005").mkdir()
+    path = _paper(tmp_path / "2401.00005" / "paper.pdf")
+    doc = pymupdf.open(path)
+    page = doc.new_page(width=612, height=792)
+    page.insert_text((72, 90), "NeurIPS Paper Checklist", fontsize=12, fontname="hebo")
+    q = "Do the main claims made in the abstract and introduction accurately reflect the paper?"
+    page.insert_text((72, 110), q, fontsize=10, fontname="helv")
+    doc.saveIncr()
+    doc.close()
+    d, _, _ = _run(path)
+    sec = next(x for x in d.sections if x.heading == "NeurIPS Paper Checklist")
+    assert sec.section_type == "template" and sec.heading_source == "canonical"
+    question = next(b for b in d.blocks if b.text.startswith("Do the main claims"))
+    assert d.sections[question.section_index].section_type == "template"
+    proofs = next(b for b in d.blocks if b.text == BODY and b.page_number == 3)
+    assert d.sections[proofs.section_index].section_type == "appendix"  # before it: unchanged

@@ -5,7 +5,8 @@ Heading sources, in order of trust:
    on their page (or the next). Fallback-extracted pages (no fonts) are first split at lines
    that equal an outline title so headings are not buried inside text blocks.
 2. canonical unnumbered headings the outline usually omits (Abstract, References,
-   Acknowledgments, Appendix) — standalone blocks set in a distinctive style;
+   Acknowledgments, Appendix, and template headings such as "NeurIPS Paper Checklist") —
+   standalone blocks set in a distinctive style;
 3. a style/numbering heuristic when there is no outline or < 50 % of it matches. Numbering
    schemes recognised: arabic (3, 3.1), roman (III.), letters (A., A.1). Style signals:
    larger font, bold, italic, all caps. Headings must be mostly alphabetic and not math.
@@ -178,7 +179,9 @@ def _match_outline(doc: ExtractedDocument) -> tuple[int, int]:
 def _canonical_headings(doc: ExtractedDocument, body: float) -> int:
     found = 0
     for i, b in enumerate(doc.blocks):
-        if b.block_type != "paragraph" or not CANONICAL_STANDALONE.match(b.text.strip(" .:")):
+        text = b.text.strip(" .:")
+        is_template = len(text.split()) <= 6 and TEMPLATE_HEADING.search(text) is not None
+        if b.block_type != "paragraph" or not (CANONICAL_STANDALONE.match(text) or is_template):
             continue
         styled = (
             b.is_bold

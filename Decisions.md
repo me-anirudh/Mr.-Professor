@@ -1618,3 +1618,31 @@ Entry template:
 - **Tests performed:** the end-to-end pipeline tests (which render the
   report) pass; ruff is clean.
 - **Outcome:** the Phase 3 statistics are reproducible from one command.
+
+## 2026-11-18 — `fix(ingest): detect checklist headings the outline omits as template sections`
+
+- **Context:** M2's acceptance criterion requires the NeurIPS checklist
+  to be tagged in the 4 papers Phase 1 found. A check against the stored
+  data showed only 1 of the 4 (2506.21584) tagged `template`.
+  - In 2610.00969, 2506.07736 and 2406.13352 the checklist heading
+    ("NeurIPS Paper Checklist", "Checklist") is a bold standalone block
+    that the PDF outline does not list.
+  - Their checklists were therefore typed as `appendix` or
+    `references`.
+- **Decision:** the canonical-heading pass also accepts standalone
+  styled blocks (6 words or fewer) that match `TEMPLATE_HEADING`.
+  `PARSER_VERSION` is bumped to 1.0.2.
+- **Alternatives considered:** content-based tagging on the checklist's
+  first question. This was rejected because the heading gives the exact
+  section start, and the question text is template-specific.
+- **Files affected:** `src/rag_papers/ingest/structure.py`,
+  `src/rag_papers/ingest/config.py`,
+  `tests/test_ingest_processing.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - A new synthetic test: a checklist heading missing from the outline
+    starts a template section. It fails without the fix.
+  - Full suite: 151 passed.
+  - Reprocessing the 4 papers gives `template` sections in all 4.
+- **Outcome:** the M2 checklist criterion is met. A full corpus re-run
+  follows.
