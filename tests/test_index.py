@@ -525,3 +525,17 @@ def test_real_bge_small_embedder_matches_configuration(monkeypatch) -> None:
     assert emb.count_tokens(["reward hacking"])[0] == 4  # [CLS] reward hacking [SEP]
     with pytest.raises(ModelMismatchError):
         SentenceTransformerEmbedder(replace(cfg, dimensions=768))
+
+
+def test_identical_inputs_across_batches_are_embedded_once(conn) -> None:
+    """[integration, real PostgreSQL + fake embedder] Repeated boilerplate chunks (same
+    title, path and text) in different batches share one embedding and one cache row."""
+    texts = _texts("a", 5) + ["(Continued on next page)"] * 6 + _texts("b", 4)
+    _add_paper(conn, "2401.00001", texts)
+    emb = FakeEmbedder()
+    res = indexer.embed_chunks(conn, emb, CFG, log=lambda *_: None)
+    assert res.counts["embedded"] == 15 and res.counts["duplicate_inputs"] == 5
+    assert sum("(Continued on next page)" in t for t in emb.embedded_texts) == 1
+    assert _count(conn, "SELECT count(*) FROM embedding_cache") == 10
+    rep = verify.check_storage(conn, res.set_id)
+    assert rep["ok"], [c for c in rep["checks"] if not c["ok"]]

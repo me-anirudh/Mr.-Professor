@@ -1781,3 +1781,33 @@ Entry template:
   - Fixed while testing: per-test database names now use a UUID.
     `hash(object())` repeated, so tests collided and hung.
 - **Outcome:** the embedding service is ready for the corpus run.
+
+## 2026-11-19 — `fix(index): embed identical inputs once and tolerate cached inputs on store`
+
+- **Context:** the first full-corpus run stopped after 656 vectors with a
+  `UniqueViolation` on `embedding_cache`.
+  - Phase 3 produced 59 groups of identical child chunks (143 chunks)
+    with the same title, section path and text. Examples: a repeated
+    running title in 2412.04984, and "(Continued on next page)" in
+    2603.02588.
+  - Identical chunks that fell into different batches produced the same
+    cache key; the cache `COPY` only de-duplicated within one batch.
+  - The run was marked `failed`, and the 656 committed vectors were
+    intact.
+- **Decision:**
+  - Group pending chunks by input hash, embed each distinct input once,
+    and attach its vector to every chunk sharing it. The count is
+    reported as `duplicate_inputs`.
+  - The cache insert uses `INSERT … ON CONFLICT DO NOTHING`, which is
+    safe against concurrent or earlier runs.
+  - The duplicate chunks are kept, since Phase 3 owns chunk content.
+    They are noted as a limitation for retrieval (Phase 5 may collapse
+    identical results).
+- **Files affected:** `src/rag_papers/index/indexer.py`,
+  `tests/test_index.py`, `Decisions.md`.
+- **Tests performed:**
+  - `test_identical_inputs_across_batches_are_embedded_once`: 6
+    identical chunks span batches of 4. It reproduces the
+    `UniqueViolation` on the previous code and passes now.
+  - `tests/test_index.py`: 17 passed.
+- **Outcome:** the corpus run can resume from its 656 committed vectors.

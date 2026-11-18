@@ -230,17 +230,14 @@ def _store_batch(conn, set_id: int, dims: int, rows: list[tuple[dict, object]], 
         try:
             with conn.transaction():
                 cur = conn.cursor()
-                with cur.copy(
-                    "COPY embedding_cache (embedding_set_id, dimensions, input_sha256, embedding)"
-                    " FROM STDIN"
-                ) as cp:
-                    seen = set()
-                    for w, v in rows:
-                        if w["input_sha"] not in seen:
-                            seen.add(w["input_sha"])
-                            cp.write_row((set_id, dims, w["input_sha"], vector_literal(v)))
-                # COPY cannot skip conflicts, so the cache rows above are new by construction
-                # (cached inputs were restored earlier); chunk rows likewise.
+                unique = {w["input_sha"]: v for w, v in rows}
+                # ON CONFLICT: another run (or an earlier batch) may have cached the input.
+                cur.executemany(
+                    "INSERT INTO embedding_cache (embedding_set_id, dimensions, input_sha256,"
+                    " embedding) VALUES (%s, %s, %s, %s::vector) ON CONFLICT DO NOTHING",
+                    [(set_id, dims, h, vector_literal(v)) for h, v in unique.items()],
+                )
+                # Chunk rows are new by construction (candidates have no row in the set).
                 with cur.copy(
                     "COPY chunk_embeddings (chunk_id, embedding_set_id, dimensions, file_sha256,"
                     " chunker_version, content_sha256, input_sha256, input_tokens, embedding)"
@@ -330,10 +327,18 @@ def embed_chunks(
 
         restored = _restore_from_cache(conn, set_id, dims, work)
         res.counts["restored_from_cache"] = len(restored)
-        todo = sorted((w for w in work if w["id"] not in restored), key=lambda w: w["tokens"])
+        todo_all = [w for w in work if w["id"] not in restored]
+        # Identical inputs (e.g. repeated boilerplate chunks) are embedded once and the vector
+        # is attached to every chunk that shares it.
+        sharing: dict[str, list[dict]] = {}
+        for w in todo_all:
+            sharing.setdefault(w["input_sha"], []).append(w)
+        todo = sorted((ws[0] for ws in sharing.values()), key=lambda w: w["tokens"])
+        res.counts["duplicate_inputs"] = len(todo_all) - len(todo)
         log(
             f"embedding run {run_id} (set {set_id}): {len(rows)} candidates, "
-            f"{len(restored)} restored from cache, {len(todo)} to embed, {len(invalid)} invalid"
+            f"{len(restored)} restored from cache, {len(todo)} distinct inputs to embed for "
+            f"{len(todo_all)} chunks, {len(invalid)} invalid"
         )
         done, last_log = 0, time.perf_counter()
         for i in range(0, len(todo), cfg.batch_size):
@@ -341,11 +346,17 @@ def embed_chunks(
             te = time.perf_counter()
             results = _embed_batch(embedder, batch, cfg, log)
             res.embed_seconds += time.perf_counter() - te
-            ok = [(w, r) for w, r in zip(batch, results, strict=True) if not isinstance(r, tuple)]
+            ok = [
+                (shared, r)
+                for w, r in zip(batch, results, strict=True)
+                if not isinstance(r, tuple)
+                for shared in sharing[w["input_sha"]]
+            ]
             bad = [
-                (w["id"], r[0], r[1])
+                (shared["id"], r[0], r[1])
                 for w, r in zip(batch, results, strict=True)
                 if isinstance(r, tuple)
+                for shared in sharing[w["input_sha"]]
             ]
             ts = time.perf_counter()
             if ok:
@@ -357,7 +368,7 @@ def embed_chunks(
                 res.counts[reason] += 1
             done += len(batch)
             if time.perf_counter() - last_log > 30 or done == len(todo):
-                rate = res.counts["embedded"] / max(res.embed_seconds, 1e-9)
+                rate = done / max(res.embed_seconds, 1e-9)
                 eta = (len(todo) - done) / rate if rate else 0
                 log(f"  {done}/{len(todo)} embedded ({rate:.1f}/s, ETA {eta / 60:.1f} min)")
                 last_log = time.perf_counter()
