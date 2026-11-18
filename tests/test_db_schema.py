@@ -147,34 +147,94 @@ def test_schema_constraints_and_cascades(conn) -> None:
     conn.commit()
 
 
-def test_embeddings_dimension_matches_settings_and_ann_query_works(conn) -> None:
-    from rag_papers.config import DEFAULT_EMBEDDING_DIMENSIONS
+def _embedding_set(conn, dims: int, key: str, status: str = "building") -> int:
+    return conn.execute(
+        "INSERT INTO embedding_sets (model_name, model_revision, dimensions, distance,"
+        " normalized, max_input_tokens, input_template, config_hash, status)"
+        " VALUES ('m', 'r', %s, 'cosine', true, 512, 't/v1', %s, %s) RETURNING id",
+        (dims, key.ljust(64, "0"), status),
+    ).fetchone()[0]
+
+
+def _embed_row(conn, set_id: int, dims: int, vec: str) -> None:
+    conn.execute(
+        "INSERT INTO chunk_embeddings (chunk_id, embedding_set_id, dimensions, file_sha256,"
+        " chunker_version, content_sha256, input_sha256, input_tokens, embedding)"
+        " SELECT id, %s, %s, file_sha256, 'c', content_sha256, %s, 9, %s::vector FROM chunks",
+        (set_id, dims, SHA_B, vec),
+    )
+
+
+def test_embedding_sets_prevent_mixing_and_support_partial_hnsw(conn) -> None:
+    """0006: vectors are tied to one embedding set and its dimensions; one active set;
+    per-set partial HNSW index over embedding::vector(dims) answers cosine queries."""
+    from rag_papers.config import DEFAULT_EMBEDDING_DIMENSIONS as dim
 
     migrate.apply(conn)
     _seed(conn)
-    dim = conn.execute(
-        "SELECT atttypmod FROM pg_attribute WHERE attrelid = 'chunk_embeddings'::regclass"
-        " AND attname = 'embedding'"
-    ).fetchone()[0]
-    assert dim == DEFAULT_EMBEDDING_DIMENSIONS
+    small = _embedding_set(conn, dim, "a", "active")
     vec = "[" + ",".join(["0.1"] * dim) + "]"
+    _embed_row(conn, small, dim, vec)
     conn.execute(
-        "INSERT INTO chunk_embeddings (chunk_id, model_id, embedding)"
-        " SELECT id, 'test-model', %s::vector FROM chunks",
-        (vec,),
+        f"CREATE INDEX hnsw_test ON chunk_embeddings USING hnsw"
+        f" ((embedding::vector({dim})) vector_cosine_ops) WHERE embedding_set_id = {small}"
     )
+    conn.commit()
     row = conn.execute(
-        "SELECT chunk_id, embedding <=> %s::vector AS d FROM chunk_embeddings"
-        " ORDER BY embedding <=> %s::vector LIMIT 1",
-        (vec, vec),
+        f"SELECT chunk_id, embedding::vector({dim}) <=> %s::vector AS d FROM chunk_embeddings"  # noqa: S608
+        f" WHERE embedding_set_id = %s ORDER BY embedding::vector({dim}) <=> %s::vector LIMIT 1",
+        (vec, small, vec),
     ).fetchone()
     assert row[1] < 1e-6
-    with pytest.raises(psycopg.errors.DataException):
+    # A vector whose length differs from its set's dimensions is rejected ...
+    with pytest.raises(psycopg.errors.CheckViolation):
         conn.execute(
-            "INSERT INTO chunk_embeddings (chunk_id, model_id, embedding)"
-            " SELECT id, 'bad', '[1,2,3]'::vector FROM chunks"
+            "UPDATE chunk_embeddings SET embedding = '[1,2,3]'::vector WHERE embedding_set_id = %s",
+            (small,),
         )
     conn.rollback()
+    # ... and a row cannot claim different dimensions than its set.
+    other = _embedding_set(conn, 3, "b")
+    conn.commit()
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        _embed_row(conn, other, dim, vec)
+    conn.rollback()
+    # A second model with other dimensions coexists in its own set.
+    _embed_row(conn, other, 3, "[1,2,3]")
+    conn.commit()
+    counts = dict(
+        conn.execute(
+            "SELECT embedding_set_id, count(*) FROM chunk_embeddings GROUP BY 1"
+        ).fetchall()
+    )
+    assert counts == {small: 1, other: 1}
+    with pytest.raises(psycopg.errors.UniqueViolation):  # only one active set
+        conn.execute("UPDATE embedding_sets SET status = 'active' WHERE id = %s", (other,))
+    conn.rollback()
+    # Deleting the chunk removes its embeddings (no orphans).
+    conn.execute("DELETE FROM chunks")
+    assert conn.execute("SELECT count(*) FROM chunk_embeddings").fetchone()[0] == 0
+    conn.rollback()
+
+
+def test_0006_refuses_to_drop_nonempty_legacy_table(conn, tmp_path: Path) -> None:
+    """0006 replaces the 0002 table only when it is empty (never discards vectors)."""
+    for f in sorted(migrate.MIGRATIONS_DIR.glob("*.sql")):
+        if f.name < "0006":
+            shutil.copy(f, tmp_path / f.name)
+    migrate.apply(conn, tmp_path)
+    _seed(conn)
+    vec = "[" + ",".join(["0.1"] * 384) + "]"
+    conn.execute(
+        "INSERT INTO chunk_embeddings (chunk_id, model_id, embedding)"
+        " SELECT id, 'legacy', %s::vector FROM chunks",
+        (vec,),
+    )
+    conn.commit()
+    with pytest.raises(psycopg.errors.RaiseException):
+        migrate.apply(conn)
+    conn.rollback()
+    assert conn.execute("SELECT count(*) FROM chunk_embeddings").fetchone()[0] == 1
 
 
 def test_ingestion_schema_0004(conn) -> None:

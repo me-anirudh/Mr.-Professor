@@ -483,8 +483,10 @@ Single PostgreSQL database. Migrations in `db/migrations/` (applied by
 | Migration | Content | Runs on |
 |-----------|---------|---------|
 | 0001_core_schema | relational schema + built-in FTS GIN index | PG 16+ (tested on pgserver) |
-| 0002_embeddings | `vector` extension, `chunk_embeddings`, HNSW index | pgvector ≥ 0.5 (tested on pgserver) |
+| 0002_embeddings | `vector` extension, first `chunk_embeddings` (superseded by 0006) | pgvector ≥ 0.5 (tested on pgserver) |
 | 0003_bm25_pg_textsearch | `pg_textsearch` extension + `bm25` index | Docker image only (skipped elsewhere) |
+| 0004–0005 | ingestion tracking, blocks, metadata provenance (Phase 3) | PG 16+ (tested on pgserver) |
+| 0006_embedding_versioning | `embedding_sets`, versioned `chunk_embeddings`, `embedding_cache`, runs, failures | pgvector ≥ 0.5 (tested on pgserver) |
 
 ```mermaid
 erDiagram
@@ -505,7 +507,8 @@ erDiagram
 
 Key rules: exactly one active file per paper (partial unique index); chunks never span
 sections (enforced in the chunker, tested); `chunk_embeddings` keyed by
-`(chunk_id, model_id)` so a model change is a new set of rows, not an in-place overwrite;
+`(chunk_id, embedding_set_id)`, with the dimension bound to the set (0006), so a model change is a
+new set built next to the active one, not an in-place overwrite;
 answer citations snapshot `cited_text` so history survives re-ingestion.
 
 ## 8. Retrieval architecture

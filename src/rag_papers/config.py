@@ -85,9 +85,9 @@ def load_settings(
 # --------------------------------------------------------------------------- service settings
 
 # Selected in Phase 2 (ARCHITECTURE.md §5). Pinned revisions are recorded in the
-# architecture document; changing a model requires re-embedding (new chunk_embeddings rows).
+# architecture document; changing a model creates a new embedding set (migration 0006).
 DEFAULT_EMBEDDING_MODEL = "BAAI/bge-small-en-v1.5"
-DEFAULT_EMBEDDING_DIMENSIONS = 384  # must match db/migrations/0002_embeddings.sql
+DEFAULT_EMBEDDING_DIMENSIONS = 384  # checked against the model at load time (rag_papers.index)
 # Reranking is OFF by default: no candidate met the pre-registered gain/latency rule on this
 # CPU (docs/experiments/RETRIEVAL_BENCHMARK.md). Set RERANKER_MODEL to enable it (experiment).
 DEFAULT_RERANKER_MODEL: str | None = None

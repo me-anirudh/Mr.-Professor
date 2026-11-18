@@ -1681,3 +1681,53 @@ Entry template:
 - **Tests performed:** documentation only. Full suite: 151 passed.
 - **Outcome:** Phase 3 is complete. Phase 4 starts from the handoff in
   PROJECT_STATE.md.
+
+## 2026-11-18 — `feat(db): add versioned embedding sets, content-addressed vector cache and embedding run tracking`
+
+- **Context:** Phase 4 needs embeddings that cannot mix models or
+  dimensions, survive Phase 3 reprocessing, and can be rebuilt next to a
+  live index. 0002's `chunk_embeddings` used a free-text `model_id`,
+  a fixed `vector(384)` column and one global HNSW index:
+  - nothing tied a vector to a model configuration;
+  - a second model with other dimensions needed a new table;
+  - reprocessing a paper regenerates chunk ids (delete-then-insert),
+    which would cascade away every vector of that paper and force
+    re-embedding.
+- **Decision:** migration 0006.
+  - **`embedding_sets`:** an immutable configuration identified by
+    `config_hash`, with status building → ready → active → retired and
+    at most one active set.
+  - **`chunk_embeddings`:**
+    - an untyped `vector` column with `CHECK (vector_dims = dimensions)`
+      and a composite FK `(set, dimensions)`;
+    - provenance columns: `file_sha256` (document version), chunker
+      version, content hash, input hash and input tokens.
+  - **`embedding_cache`:** keyed by `(set, sha256 of the exact model
+    input)`.
+  - **`embedding_runs` / `embedding_failures`.**
+  - **HNSW indexes:** partial per set, created after the set is
+    complete. They are expression indexes over `embedding::vector(dims)`,
+    the pgvector-documented pattern for mixed dimensions.
+  - **Legacy table:** 0006 drops the 0002 table only if it is empty,
+    and raises otherwise. It had 0 rows.
+- **Alternatives considered:**
+  - A table per model. This needs DDL per model and makes mixing
+    possible by mistake.
+  - Vectors only in a content-addressed table joined to chunks. That
+    gives ANN over vectors that may belong to no current chunk, with
+    post-filtering losses.
+  - Stable chunk ids across reprocessing. This would need Phase 3
+    storage changes; the cache gives the same benefit without touching
+    Phase 3.
+- **Files affected:** `db/migrations/0006_embedding_versioning.sql`,
+  `tests/test_db_schema.py`, `src/rag_papers/config.py`,
+  `CODE_UNDERSTANDING.md`, `ARCHITECTURE.md`, `Decisions.md`.
+- **Tests performed** (real PostgreSQL via pgserver, not mocked):
+  - wrong-length vectors and wrong-dimension rows are rejected;
+  - two sets with different dimensions coexist;
+  - a second active set is rejected;
+  - deleting a chunk cascades its embeddings;
+  - a partial HNSW expression index answers a cosine query;
+  - 0006 refuses to drop a non-empty 0002 table.
+  - Schema tests: 8 passed.
+- **Outcome:** the storage contract for Phase 4 indexing is in place.
