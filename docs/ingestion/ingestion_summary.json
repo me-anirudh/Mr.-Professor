@@ -1,0 +1,278 @@
+{
+ "blocks": {
+  "arxiv_stamp": 205,
+  "caption": 3614,
+  "code": 3045,
+  "duplicate": 27,
+  "empty": 1425,
+  "equation": 13091,
+  "footnote": 1070,
+  "heading": 6727,
+  "margin": 7249,
+  "ocr_text": 157,
+  "paragraph": 86684,
+  "reference": 19230,
+  "table": 1530,
+  "table_cell": 10877
+ },
+ "child_chunk_tokens": {
+  "count": 28000,
+  "max": 400,
+  "mean": 201.2,
+  "p50": 225,
+  "p95": 313
+ },
+ "chunk_types": {
+  "abstract": 452,
+  "algorithm": 74,
+  "appendix": 7423,
+  "body": 11052,
+  "figure_caption": 2252,
+  "front_matter": 260,
+  "ocr_text": 7,
+  "parent": 8250,
+  "reference": 3930,
+  "table": 2533,
+  "template": 17
+ },
+ "chunks_per_paper": {
+  "count": 212,
+  "max": 1014,
+  "mean": 132.1,
+  "p50": 111,
+  "p95": 257
+ },
+ "documents_active": 212,
+ "documents_superseded": 0,
+ "failed": [],
+ "files_seen": 212,
+ "gate_failed_pages": 112,
+ "heading_sources": {
+  "canonical": 435,
+  "font_heuristic": 1597,
+  "outline": 4695,
+  "synthetic": 235
+ },
+ "metadata_coverage": {
+  "abstract": {
+   "by_source": {
+    "arxiv_registry": 212,
+    "pdf_text": 194
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "arxiv_version": {
+   "by_source": {
+    "arxiv_registry": 212,
+    "pdf_text": 205
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "authors": {
+   "by_source": {
+    "arxiv_registry": 212,
+    "pdf_info": 175
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "categories": {
+   "by_source": {
+    "arxiv_registry": 212
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "document_type": {
+   "by_source": {
+    "derived": 212
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "doi": {
+   "by_source": {
+    "arxiv_registry": 7,
+    "pdf_text": 3
+   },
+   "resolved": 9,
+   "resolved_pct": 4.2
+  },
+  "keywords": {
+   "by_source": {
+    "pdf_info": 11,
+    "pdf_text": 18
+   },
+   "resolved": 28,
+   "resolved_pct": 13.2
+  },
+  "original_filename": {
+   "by_source": {
+    "derived": 212
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "published_at": {
+   "by_source": {
+    "arxiv_registry": 212
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "publisher": {
+   "by_source": {},
+   "resolved": 0,
+   "resolved_pct": 0.0
+  },
+  "research_domain": {
+   "by_source": {
+    "arxiv_registry": 212
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "title": {
+   "by_source": {
+    "arxiv_registry": 212,
+    "pdf_info": 173,
+    "pdf_text": 211
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  },
+  "venue": {
+   "by_source": {
+    "arxiv_registry": 5,
+    "derived": 41,
+    "pdf_text": 72
+   },
+   "resolved": 102,
+   "resolved_pct": 48.1
+  },
+  "year": {
+   "by_source": {
+    "arxiv_registry": 212,
+    "derived": 212,
+    "pdf_text": 205
+   },
+   "resolved": 212,
+   "resolved_pct": 100.0
+  }
+ },
+ "not_processed": [],
+ "page_classes": {
+  "image_only": 3,
+  "text": 6340
+ },
+ "page_extractors": {
+  "pymupdf-dict": 6274,
+  "pymupdf-text": 2,
+  "pypdf": 64,
+  "rapidocr": 3
+ },
+ "pages": {
+  "max": 231,
+  "median": 24.0,
+  "min": 5,
+  "total": 6343
+ },
+ "papers_heuristic_headings": 59,
+ "papers_with_references_section": 196,
+ "parent_chunk_tokens": {
+  "count": 8250,
+  "max": 1500,
+  "mean": 682.8,
+  "p50": 524,
+  "p95": 1487
+ },
+ "pdf_class": {
+  "digital": 209,
+  "mixed": 3
+ },
+ "section_types": {
+  "abstract": 197,
+  "acknowledgments": 88,
+  "appendix": 2528,
+  "body": 3625,
+  "front_matter": 212,
+  "references": 311,
+  "template": 1
+ },
+ "source_status": {
+  "unchanged": 212
+ },
+ "split_chunks": 2462,
+ "unreadable_pages": [
+  {
+   "chars": 2130,
+   "class": "image_only",
+   "extractor": "rapidocr",
+   "page": 33,
+   "paper": "2209.10652"
+  },
+  {
+   "chars": 3632,
+   "class": "image_only",
+   "extractor": "rapidocr",
+   "page": 90,
+   "paper": "2512.18311"
+  },
+  {
+   "chars": 84,
+   "class": "image_only",
+   "extractor": "rapidocr",
+   "page": 1,
+   "paper": "2602.21012"
+  }
+ ],
+ "versions": {
+  "1.0.1+08dcbc419c75 / 1.0.2+ffc8a23020a0": 212
+ },
+ "warnings_by_code": [
+  {
+   "code": "fallback_extractor",
+   "count": 66,
+   "papers": 10,
+   "severity": "warning"
+  },
+  {
+   "code": "high_garbage_ratio",
+   "count": 47,
+   "papers": 14,
+   "severity": "warning"
+  },
+  {
+   "code": "mupdf_warning",
+   "count": 17,
+   "papers": 9,
+   "severity": "info"
+  },
+  {
+   "code": "no_references_section",
+   "count": 16,
+   "papers": 16,
+   "severity": "info"
+  },
+  {
+   "code": "outline_unmatched",
+   "count": 4,
+   "papers": 4,
+   "severity": "warning"
+  },
+  {
+   "code": "degraded_text",
+   "count": 3,
+   "papers": 3,
+   "severity": "warning"
+  },
+  {
+   "code": "ocr_applied",
+   "count": 3,
+   "papers": 3,
+   "severity": "info"
+  }
+ ]
+}

@@ -60,7 +60,7 @@ def collect(conn: psycopg.Connection) -> dict:
     s["versions"] = dict(
         _rows(
             conn,
-            "SELECT parser_version || ' | ' || chunker_version,"
+            "SELECT parser_version || ' / ' || chunker_version,"
             " count(*) FROM document_files WHERE is_active GROUP BY 1",
         )
     )
@@ -241,7 +241,7 @@ def write_report(conn: psycopg.Connection, out_dir: Path) -> Path:
 
 def _t(headers, rows):
     out = ["| " + " | ".join(headers) + " |", "|" + "---|" * len(headers)]
-    out += ["| " + " | ".join(str(c) for c in r) + " |" for r in rows]
+    out += ["| " + " | ".join(str(c).replace("|", r"\|") for c in r) + " |" for r in rows]
     return "\n".join(out)
 
 
@@ -255,12 +255,12 @@ def render(s: dict) -> str:
             ["Measure", "Value"],
             [
                 ["Files seen by discovery", s["files_seen"]],
-                *[[f"Status: {k}", v] for k, v in s["source_status"].items()],
+                *[[f"Status after latest run: {k}", v] for k, v in s["source_status"].items()],
                 ["Active processed documents", s["documents_active"]],
                 ["Superseded file versions", s["documents_superseded"]],
                 ["PDF class", ", ".join(f"{k}: {v}" for k, v in s["pdf_class"].items())],
                 [
-                    "Parser | chunker versions",
+                    "Parser / chunker versions",
                     "; ".join(f"`{k}`: {v}" for k, v in s["versions"].items()),
                 ],
             ],
