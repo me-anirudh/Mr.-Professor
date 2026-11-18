@@ -51,6 +51,7 @@ def cmd_run(a) -> int:
             only=set(a.only) if a.only else None,
             limit=a.limit,
             force=a.force,
+            log=lambda msg: print(msg, flush=True),  # progress visible when redirected
         )
     print(f"run {res.run_id} finished in {res.seconds}s: {dict(res.counts)}")
     for path, err in res.failed.items():

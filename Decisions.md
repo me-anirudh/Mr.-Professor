@@ -1535,3 +1535,56 @@ Entry template:
   - Full suite: 148 passed.
 - **Outcome:** both audit defects are fixed in code. A corpus re-run and
   re-audit follow.
+
+## 2026-11-18 — `fix(ingest): make per-document checkpoints durable and keep workers busy`
+
+- **Context:**
+  - **Checkpoints were not durable.** During the second full run the
+    ingestion connection was "idle in transaction" for over 50 minutes.
+    `file_state()` issued a plain read on a non-autocommit connection,
+    which opened an implicit transaction. Every later
+    `conn.transaction()` (one per document) became a SAVEPOINT inside
+    it, so nothing was committed until the run ended. A crash would have
+    lost every document. The earlier claim of a checkpointed runner was
+    therefore wrong until this fix. The first full runs only succeeded
+    because they finished cleanly.
+  - **Idle workers.** Per-batch `pool.map` waited for a batch's slowest
+    file. Sampling showed 1 of 8 workers busy for long stretches.
+  - **Hidden progress.** `print` to a redirected file was
+    block-buffered, so progress was invisible.
+  - **Provenance gap.** The re-audit after the 1.0.1 fix left one
+    issue: the small-tail merge rebuilt the previous chunk from its text
+    and dropped its `partial_blocks`.
+- **Decision:**
+  - `run_ingestion` commits any open transaction and switches the
+    connection to autocommit, so each `store_document` transaction
+    commits on its own.
+  - Files are submitted from a bounded window of 2 × workers in-flight
+    futures (`wait(FIRST_COMPLETED)`), with a checkpoint line every
+    `batch_size` files.
+  - The CLI logs with `flush=True`.
+  - The merge keeps `partial_blocks` and `equations`, and
+    `CHUNKER_VERSION` becomes 1.0.2.
+  - Added `scripts/audit_chunk_provenance.py`, the read-only audit used
+    to find these issues.
+- **Alternatives considered:**
+  - Committing explicitly after each read. This is fragile: any new
+    read reintroduces the bug.
+  - Requiring callers to pass an autocommit connection. That moves the
+    footgun to every caller.
+- **Files affected:** `src/rag_papers/ingest/pipeline.py`,
+  `src/rag_papers/ingest/__main__.py`, `src/rag_papers/ingest/chunk.py`,
+  `src/rag_papers/ingest/config.py`, `scripts/audit_chunk_provenance.py`,
+  `tests/test_ingest_pipeline.py`,
+  `tests/test_ingest_metadata_chunk.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - `test_interrupted_run_keeps_completed_documents`: a simulated kill
+    while storing the second document leaves the first committed, as
+    seen from another connection; the next run resumes. It fails on the
+    old runner (0 documents kept).
+  - `test_small_tail_merge_keeps_partial_blocks` fails without the
+    chunk fix.
+  - Full suite: 150 passed.
+- **Outcome:** checkpoints are durable and resumable. A full corpus
+  re-run follows for chunker 1.0.2.

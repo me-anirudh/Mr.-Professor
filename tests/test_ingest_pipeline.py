@@ -203,3 +203,32 @@ def test_end_to_end_ingestion(conn, dataset: Path, tmp_path: Path) -> None:
     for rel, val in before.items():
         if val is not None:
             assert after[rel] == val, rel
+
+
+def test_interrupted_run_keeps_completed_documents(
+    conn, dataset: Path, tmp_path: Path, monkeypatch
+):
+    """Each stored document is a durable checkpoint: a run killed after the first document
+    keeps it (visible from another connection) and the next run resumes with the rest."""
+    real = store.store_document
+    calls = []
+
+    def store_then_crash(*args, **kwargs):
+        calls.append(1)
+        if len(calls) == 2:
+            raise KeyboardInterrupt  # simulated kill while storing the second document
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(store, "store_document", store_then_crash)
+    cache = tmp_path / "registry_cache"
+    with pytest.raises(KeyboardInterrupt):
+        run_ingestion(conn, dataset, _cfg(), cache, log=lambda *_: None)
+    with psycopg.connect(conn.info.dsn) as other:  # sees only committed data
+        assert _count(other, "SELECT count(*) FROM document_files") == 1
+        assert _count(other, "SELECT count(*) FROM chunks") > 0
+        last = other.execute("SELECT status FROM ingestion_runs ORDER BY id DESC LIMIT 1")
+        assert last.fetchone()[0] == "failed"
+
+    monkeypatch.setattr(store, "store_document", real)
+    res = run_ingestion(conn, dataset, _cfg(), cache, log=lambda *_: None)
+    assert res.counts["unchanged"] == 1 and res.counts["processed"] == 1, res.counts

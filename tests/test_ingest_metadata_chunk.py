@@ -163,3 +163,30 @@ def test_no_chunk_exceeds_max_tokens(doc, counter) -> None:
     assert all(
         c.token_count <= ChunkConfig().max_tokens for c in doc.chunks if c.chunk_type != "parent"
     )
+
+
+def test_small_tail_merge_keeps_partial_blocks(doc, counter) -> None:
+    """A tiny paragraph after a split one is merged into the previous chunk; the rebuilt chunk
+    must still record that the split paragraph is only partly included."""
+    from rag_papers.ingest.models import Block
+
+    sec = next(s for s in doc.sections if s.heading == "3 Conclusion")
+    target = next(b for b in doc.blocks if b.section_index == sec.index and b.text == BODY)
+    tiny = Block(
+        target.page_number, "Done.", doc_ordinal=max(b.doc_ordinal for b in doc.blocks) + 1
+    )
+    tiny.text, tiny.section_index = "Done.", sec.index
+    doc.blocks.insert(doc.blocks.index(target) + 1, tiny)
+    cfg = replace(ChunkConfig(), target_tokens=120, max_tokens=160, min_tokens=20)
+    exercised = False
+    for n in range(30, 50):  # some lengths leave the last split piece full, forcing the merge
+        target.text = " ".join(
+            f"Sentence {i} explains how rewards are exploited." for i in range(n)
+        )
+        stats = chunk_document(doc, cfg, counter)
+        holder = next(c for c in doc.chunks if c.chunk_type != "parent" and "Done." in c.text)
+        assert tiny.doc_ordinal in holder.metadata["block_ordinals"]
+        if target.doc_ordinal in holder.metadata["block_ordinals"]:
+            assert target.doc_ordinal in holder.metadata["partial_blocks"]
+            exercised |= stats["merged_small"] > 0
+    assert exercised

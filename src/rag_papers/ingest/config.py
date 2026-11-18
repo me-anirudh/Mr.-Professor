@@ -15,7 +15,7 @@ from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 
 PARSER_VERSION = "1.0.1"
-CHUNKER_VERSION = "1.0.1"
+CHUNKER_VERSION = "1.0.2"
 SUPPORTED_TYPES = {"pdf"}  # detected (magic-byte) types the pipeline can process
 
 

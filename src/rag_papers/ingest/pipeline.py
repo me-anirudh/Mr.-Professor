@@ -1,10 +1,13 @@
-"""Pipeline orchestration: incremental, batched, retried, checkpointed, idempotent.
+"""Pipeline orchestration: incremental, parallel, retried, checkpointed, idempotent.
 
 For each discovered file:
 - unsupported / no_identifier / duplicate / unreadable  → recorded in source_files, skipped;
 - already stored with the same parser + chunker version tags (and not --force) → 'unchanged';
 - otherwise processed in a worker process (extract → classify → normalise → structure →
-  chunk), then metadata + storage in the main process, one transaction per document.
+  chunk), then metadata + storage in the main process, one committed transaction per
+  document (the connection is switched to autocommit, so each document is a durable
+  checkpoint and an interrupted run resumes with the remaining files).
+Workers take files from a bounded window, so one slow file never idles the others.
 Transient failures are retried up to `max_attempts` with backoff; `ExtractionError`
 (corrupt/encrypted/empty PDF) is permanent and recorded as 'failed' without retries.
 """
@@ -15,7 +18,7 @@ import os
 import time
 import traceback
 from collections import Counter
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ProcessPoolExecutor, wait
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -92,6 +95,12 @@ def run_ingestion(
     log=print,
 ) -> RunResult:
     t0 = time.perf_counter()
+    # Autocommit, so a read never leaves an implicit transaction open: otherwise every
+    # store_document transaction would only be a SAVEPOINT inside it and nothing would be
+    # durable until the run ended. With autocommit each stored document is a checkpoint.
+    if conn.info.transaction_status != psycopg.pq.TransactionStatus.IDLE:
+        conn.commit()
+    conn.autocommit = True
     migrate.apply(conn)
     files = discover(dataset_dir)
     if only:
@@ -134,34 +143,31 @@ def run_ingestion(
         with ProcessPoolExecutor(
             max_workers=workers, initializer=_init_worker, initargs=(threads,)
         ) as pool:
-            for start in range(0, len(todo), cfg.batch_size):
-                batch = todo[start : start + cfg.batch_size]
-                for src, out, attempts in pool.map(_worker, [(f, cfg) for f in batch]):
-                    if isinstance(out, str):
-                        store.record_source(
-                            conn, src, "failed", run_id, error=out[:4000], attempts=attempts
+            # A bounded window of in-flight files keeps every worker busy (no waiting for the
+            # slowest file of a batch) without queueing the whole corpus at once.
+            pending = iter(todo)
+            in_flight = set()
+            done = 0
+
+            def submit_next() -> None:
+                f = next(pending, None)
+                if f is not None:
+                    in_flight.add(pool.submit(_worker, (f, cfg)))
+
+            for _ in range(2 * workers):
+                submit_next()
+            while in_flight:
+                finished, _ = wait(in_flight, return_when=FIRST_COMPLETED)
+                for fut in sorted(finished, key=lambda x: x.result()[0].source_path):
+                    in_flight.discard(fut)
+                    submit_next()
+                    _handle_result(conn, run_id, *fut.result(), registry, cfg, result, log)
+                    done += 1
+                    if done % cfg.batch_size == 0 or done == len(todo):
+                        log(
+                            f"  checkpoint: {done}/{len(todo)} processed "
+                            f"({result.counts['processed']} ok, {result.counts['failed']} failed)"
                         )
-                        result.counts["failed"] += 1
-                        result.failed[src.source_path] = out.splitlines()[0]
-                        log(f"  FAILED {src.source_path}: {out.splitlines()[0]}")
-                        continue
-                    doc: ExtractedDocument = out
-                    reg = registry.get(src.document_id)
-                    if reg is None:
-                        doc.warnings.append(
-                            IngestWarning(
-                                "metadata",
-                                "registry_missing",
-                                "no arXiv registry record; registry fields left empty",
-                            )
-                        )
-                    doc.metadata = extract_metadata(doc, reg)
-                    _store_with_retry(conn, run_id, doc, reg, cfg, attempts, result, log)
-                done = min(start + cfg.batch_size, len(todo))
-                log(
-                    f"  checkpoint: {done}/{len(todo)} processed "
-                    f"({result.counts['processed']} ok, {result.counts['failed']} failed)"
-                )
         status = "succeeded" if not result.counts["failed"] else "partial"
         result.seconds = round(time.perf_counter() - t0, 1)
         store.finish_run(
@@ -175,6 +181,27 @@ def run_ingestion(
         store.finish_run(conn, run_id, "failed", dict(result.counts), error=repr(exc)[:2000])
         raise
     return result
+
+
+def _handle_result(conn, run_id, src, out, attempts, registry, cfg, result, log) -> None:
+    if isinstance(out, str):
+        store.record_source(conn, src, "failed", run_id, error=out[:4000], attempts=attempts)
+        result.counts["failed"] += 1
+        result.failed[src.source_path] = out.splitlines()[0]
+        log(f"  FAILED {src.source_path}: {out.splitlines()[0]}")
+        return
+    doc: ExtractedDocument = out
+    reg = registry.get(src.document_id)
+    if reg is None:
+        doc.warnings.append(
+            IngestWarning(
+                "metadata",
+                "registry_missing",
+                "no arXiv registry record; registry fields left empty",
+            )
+        )
+    doc.metadata = extract_metadata(doc, reg)
+    _store_with_retry(conn, run_id, doc, reg, cfg, attempts, result, log)
 
 
 def _store_with_retry(conn, run_id, doc, reg, cfg, attempts, result, log) -> None:

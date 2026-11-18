@@ -337,7 +337,10 @@ def chunk_document(doc: ExtractedDocument, cfg: ChunkConfig, count: TokenCounter
                 meta[key] = units[0].meta[key]
         # Blocks only partly contained here (a split piece packed with other units), so a
         # provenance check knows not to expect their full text in this chunk.
-        partial = sorted({b for u in units if "split_part" in u.meta for b in u.blocks})
+        partial = sorted(
+            {b for u in units if "split_part" in u.meta for b in u.blocks}
+            | {b for u in units for b in u.meta.get("partial_blocks", ())}
+        )
         if partial:
             meta["partial_blocks"] = partial
         if any(u.meta.get("equations") for u in units):
@@ -423,6 +426,13 @@ def chunk_document(doc: ExtractedDocument, cfg: ChunkConfig, count: TokenCounter
                         prev.text,
                         prev.metadata["block_ordinals"],
                         [prev.page_start, prev.page_end],
+                        prev.token_count,
+                        # Keep what make() derived for the popped chunk.
+                        meta={
+                            k: prev.metadata[k]
+                            for k in ("partial_blocks", "equations")
+                            if k in prev.metadata
+                        },
                     )
                 ]
                 make(base_type, prev_units + list(group), sec, parent)
