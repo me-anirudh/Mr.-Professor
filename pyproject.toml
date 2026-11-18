@@ -37,6 +37,11 @@ retrieval-eval = [
     "PyStemmer>=2.2",
     "numpy>=2.0",
 ]
+# Phase 4 embedding runtime (local CPU model; torch comes with sentence-transformers).
+index = [
+    "sentence-transformers>=3.0",
+    "numpy>=2.0",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",

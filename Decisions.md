@@ -1731,3 +1731,53 @@ Entry template:
   - 0006 refuses to drop a non-empty 0002 table.
   - Schema tests: 8 passed.
 - **Outcome:** the storage contract for Phase 4 indexing is in place.
+
+## 2026-11-19 — `feat(index): add verified local embedder and incremental, resumable embedding indexer with storage validation`
+
+- **Context:** Phase 4 needs embedding generation that is reproducible,
+  idempotent, resumable and safe against model mixing, plus validation
+  utilities. The Phase 2 model (bge-small-en-v1.5) was re-verified first.
+  - **From the cached revision `5c38ec7c405e…`:** BERT, 384-d, 512
+    positions, CLS pooling, a Normalize module, a lower-cased tokenizer.
+  - **From the model card:** MIT licence; normalised vectors compared
+    by cosine / dot product; a query-only instruction prefix with no
+    instruction for passages; only the relative order of scores is
+    meaningful.
+  - **Measured on this laptop (battery, 1.4 GHz):**
+    - throughput: batch 16 gives 16 chunks/s, batch 32–64 gives 10–12
+      chunks/s, and length sorting helps;
+    - query encoding: 16 ms;
+    - memory: about 830 MB RSS;
+    - real inputs are 252 tokens at p50, 446 at max, and 0 are over
+      512.
+  - **Cost and rate limits:** none (local model, no API).
+- **Decision:** `rag_papers.index` (see CODE_UNDERSTANDING.md):
+  - an `Embedder` protocol, with a verified sentence-transformers
+    implementation;
+  - an identity hash over the vector-defining settings;
+  - chunk and vector validation before anything is stored;
+  - restore from the content-addressed cache before embedding;
+  - length-sorted batches of 16, with one transaction per batch as the
+    checkpoint;
+  - per-input isolation of failures, retries and backoff;
+  - HNSW build and set validation after a complete run;
+  - gated activation, and explicit, dry-run-first pruning.
+  - Over-long inputs are recorded as failures, never truncated
+    silently.
+  - New `index` optional dependency group.
+- **Alternatives considered:**
+  - Embedding inside the Phase 3 workers. This couples two version
+    axes, and re-embedding would require reparsing.
+  - Truncating to 512 tokens. That silently loses text; none of the
+    current inputs needs it.
+  - An ONNX or OpenVINO runtime. Not needed: throughput gives about
+    30–45 minutes for the corpus.
+- **Files affected:** `src/rag_papers/index/*`, `tests/test_index.py`,
+  `pyproject.toml`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:**
+  - 16 tests in `tests/test_index.py`: unit tests, real-PostgreSQL
+    integration tests with a fake embedder, and one real-model test.
+  - Full suite: 168 passed.
+  - Fixed while testing: per-test database names now use a UUID.
+    `hash(object())` repeated, so tests collided and hung.
+- **Outcome:** the embedding service is ready for the corpus run.

@@ -313,6 +313,55 @@ python -m rag_papers.ingest metadata set 2305.18290 venue '"NeurIPS 2023"' --not
 ```
 
 
+### Embedding and vector storage (Phase 4): `src/rag_papers/index/`
+
+CLI: `python -m rag_papers.index embed|status|verify|activate|prune` (needs the `index`
+extra: `pip install -e ".[index]"`; run with `HF_HUB_OFFLINE=1` to use the cached model).
+
+| Module | Responsibility |
+|---|---|
+| `config.py` | `EmbeddingConfig`. **Identity fields** (model, pinned revision `5c38ec7c405e…`, 384 dimensions, cosine, normalised, CLS pooling, 512 max input tokens, input template `title_path_text/v1`, query instruction) hash to `embedding_sets.config_hash`, so changing any of them creates a new set. **Runtime fields** (batch size 16, retries, threads, HNSW `m`/`ef_construction`) do not. `load_embedding_config()` rejects unknown keys, non-cosine distance, and dimensions outside 1–2000. |
+| `embedder.py` | `Embedder` protocol (`count_tokens`, `embed`). `SentenceTransformerEmbedder` loads the pinned revision on CPU in float32 with `trust_remote_code=False`, then **verifies** dimensions, `max_seq_length`, CLS pooling and the Normalize module, raising `ModelMismatchError` on any difference. `TransientEmbeddingError` / `RateLimitError(retry_after)` are the retry signals for any future hosted provider. |
+| `inputs.py` | `build_input(title, section_path, text)` gives `"<title> › <path>\n\n<text>"`, using the path only when a paper has no resolved title (never invented). Passages get no instruction. `check_chunk` rejects empty text, text that doesn't match `content_sha256`, and non-positive token counts. `check_vectors` checks shape, finiteness, zero vectors and unit norm (tolerance 1e-3). `vector_literal` writes float32 values via `repr`, which round-trips exactly through pgvector. |
+| `indexer.py` | `embed_chunks()` (detail below). `build_index()` creates the set's partial HNSW index `chunk_embeddings_hnsw_s<id>` over `embedding::vector(dims)` with `vector_cosine_ops`, `m = 16`, `ef_construction = 64`, then runs ANALYZE. `finalize_set()` builds the index and marks a `building` set `ready` only if the storage checks pass. `activate_set()` requires a validated set with an index and, in one transaction, retires the current active set (its rows and index are kept) and activates the new one. `prune()` is a dry run by default and touches only the categories asked for: vectors of superseded files, cache rows no chunk uses, retired sets. |
+| `verify.py` | `check_storage()` (detail below). `measure_index()`: HNSW recall@k against exact search, using stored vectors as queries, at several `hnsw.ef_search` values, with `EXPLAIN` confirming index use. `measure_query_encoding()` and `storage_sizes()`. |
+
+**`embed_chunks()` step by step:**
+1. Autocommit, and refuse an embedder whose name, revision or dimensions differ from the config.
+2. `ensure_set()`; a retired set is refused.
+3. Start an `embedding_runs` row.
+4. Select candidates: child chunks of active files with no vector in the set. Chunks that already failed deterministically (`invalid_input`, `too_long`) are skipped unless `--retry-failed`.
+5. Validate each chunk, build its input and hash, count tokens with the model tokenizer. Over-long inputs are recorded as `too_long`, never truncated.
+6. Restore inputs already in `embedding_cache` with one `INSERT … SELECT unnest(…) JOIN embedding_cache` per 1,000 rows.
+7. Embed the rest in **length-sorted batches**. Rate limits and transient errors are retried with backoff. A batch that still fails is retried one input at a time, so a bad input becomes a `model_error` row instead of failing its batch.
+8. Validate the vectors and store each batch with two COPYs (cache + `chunk_embeddings`) plus clearing that batch's failures, **in one transaction: the checkpoint**. Transient `OperationalError`s are retried; a broken connection ends the run with status `failed`, and committed batches stay intact.
+9. Log progress with rate and ETA.
+
+**`check_storage()` checks:**
+- processing records against stored documents (processed or unchanged `source_files` against active `document_files`);
+- eligible, embedded, missing and failed chunks;
+- vector dimensions and unit norms;
+- stale vectors (chunk text or file changed);
+- vectors attached to parent chunks;
+- vectors of superseded files, and the cache in both directions;
+- duplicate `(file, ordinal)` chunk keys and `arxiv_id` mismatches;
+- orphaned children (no section or valid parent);
+- page ranges outside the document (citation metadata);
+- papers without a title;
+- HNSW index validity.
+
+Informational checks never fail.
+
+**Identifiers across layers:**
+- `chunks.id` is the surrogate key used by `chunk_embeddings` and, later, retrieval and citations.
+- `(file_sha256, ordinal)` is the deterministic natural key.
+- Each vector row also stores `file_sha256` (document version), `chunker_version`, `content_sha256` and `input_sha256`. Page and section provenance comes from the chunk row through the join.
+
+**Tests (`tests/test_index.py`):**
+- `[unit]` tests: configuration, inputs and validation.
+- `[integration, real PostgreSQL + fake embedder]` tests: idempotency, invalid or too-long inputs, cache restore after reprocessing, incremental new versions and prune, interrupted-run resume, model mismatch, bad vectors, rate limits and transient errors, database failures, a second model built alongside the active set with gated activation, stale and orphan detection, and a paper with no title.
+- `[integration, real model]`: the pinned bge-small loaded offline. Skipped if the model isn't cached.
+
 ### Provenance audit: `scripts/audit_chunk_provenance.py`
 
 Read-only check over every child chunk of the active files: referenced blocks exist,
