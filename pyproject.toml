@@ -41,6 +41,7 @@ retrieval-eval = [
 index = [
     "sentence-transformers>=3.0",
     "numpy>=2.0",
+    "psutil>=5.9",  # memory measurement in scripts/benchmark_vector_store.py
 ]
 dev = [
     "pytest>=8.0",

@@ -56,6 +56,10 @@ class EmbeddingConfig:
     norm_tolerance: float = 1e-3
     hnsw_m: int = 16
     hnsw_ef_construction: int = 64
+    # Query-time HNSW candidate list (docs/experiments/VECTOR_INDEX_BENCHMARK.md): real
+    # questions gave recall@10 0.94 at 40, 0.995 at 100, 1.0 at 200, all < 8 ms; 200 also
+    # keeps k rows under post-filtering (pgvector 0.6 has no iterative scans).
+    hnsw_ef_search: int = 200
 
     def identity(self) -> dict:
         return {k: getattr(self, k) for k in IDENTITY_FIELDS}

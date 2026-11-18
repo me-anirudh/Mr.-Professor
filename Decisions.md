@@ -1836,3 +1836,52 @@ Entry template:
     with an identical fingerprint over chunk ids, input hashes and
     vector values.
 - **Outcome:** idempotent re-runs are verified with the real model.
+
+## 2026-11-19 — `perf(index): measure the vector index and choose ef_search from real queries`
+
+- **Context:** Step 5 requires the index parameters to be justified, not
+  arbitrary. Step 8 requires measured throughput, insert time, search
+  latency, memory and index build time. Run on the real corpus (set 1,
+  28,000 vectors).
+- **Results** (docs/experiments/VECTOR_INDEX_BENCHMARK.md):
+  - **Index:** HNSW `m = 16`, `ef_construction = 64`; built in 7.2 s;
+    57 MB.
+  - **Recall on 20 real questions:** `ef_search` 40 gives recall@10
+    0.94; 100 gives 0.995; 200 gives 1.0. All take 6–8 ms at p50,
+    against 63 ms for exact search.
+  - **Recall on 300 stored vectors as queries:** 0.990 at ef 40, 0.999
+    at ef 100.
+  - **Type filters** (pgvector 0.6 post-filters): ef 40 returns 9.9 of
+    10 rows, with recall 0.91. ef ≥ 100 returns all 10, with recall 1.0.
+  - **Per-paper filter through the `chunks` join:** 150–210 ms. Filtering
+    on the indexed `chunk_embeddings.file_sha256` takes 1.1 ms (exact).
+  - **Throughput:**
+    - embedding: 10.5 chunks/s (batch 16 beats 32);
+    - inserts: 311 rows/s;
+    - query encoding: 78 ms at p50; end-to-end about 85 ms.
+  - **Memory:** 813 MB RSS at peak.
+- **Decision:**
+  - Keep the pgvector default build parameters; the recall above shows
+    no need to change them.
+  - Set `EmbeddingConfig.hnsw_ef_search = 200`, which Phase 5 applies
+    per query. It gives the best recall for less than 1 ms extra and
+    keeps k rows under post-filtering.
+  - Recommend per-paper search via `file_sha256`.
+  - No extra concurrency: one process already saturates the PyTorch
+    threads.
+- **Alternatives considered:**
+  - `ef_search = 40` (the default): recall 0.94 on real questions,
+    below the 0.98 target.
+  - Larger `m` / `ef_construction`: not needed at recall 1.0, and they
+    would slow the build.
+  - Exact search only: 63–290 ms, acceptable at this scale but with no
+    headroom.
+- **Caveat:** 20 real questions is a small sample; the 300
+  stored-vector queries corroborate it. Timings were taken at a
+  1.4 GHz clock.
+- **Files affected:** `scripts/benchmark_vector_store.py`,
+  `docs/experiments/VECTOR_INDEX_BENCHMARK.md`,
+  `docs/experiments/vector_index_benchmark.json`,
+  `src/rag_papers/index/config.py`, `pyproject.toml`, `Decisions.md`.
+- **Tests performed:** the benchmark ran to completion; ruff is clean.
+- **Outcome:** the index configuration is backed by measurement.

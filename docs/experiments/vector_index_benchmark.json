@@ -1,0 +1,113 @@
+{
+ "model_load_seconds": 25.66,
+ "rss_mb_model_loaded": 572,
+ "set_id": 1,
+ "query_encoding_ms": {
+  "p50": 77.83,
+  "p95": 96.22
+ },
+ "exact_ms": {
+  "unfiltered_p50": 62.68,
+  "type_filter_p50": 292.32,
+  "per_paper_p50": 212.75
+ },
+ "hnsw": {
+  "40": {
+   "unfiltered": {
+    "recall_at_10": 0.94,
+    "ms_p50": 7.78,
+    "ms_p95": 16.18,
+    "end_to_end_ms_p50": 85.61
+   },
+   "type_filter": {
+    "recall_at_10": 0.91,
+    "ms_p50": 4.12,
+    "mean_rows_returned": 9.9
+   },
+   "per_paper_filter": {
+    "recall_at_10": 1.0,
+    "ms_p50": 186.42,
+    "mean_rows_returned": 10,
+    "exact_mean_rows": 10
+   }
+  },
+  "100": {
+   "unfiltered": {
+    "recall_at_10": 0.995,
+    "ms_p50": 6.09,
+    "ms_p95": 7.56,
+    "end_to_end_ms_p50": 83.92
+   },
+   "type_filter": {
+    "recall_at_10": 1.0,
+    "ms_p50": 4.32,
+    "mean_rows_returned": 10
+   },
+   "per_paper_filter": {
+    "recall_at_10": 1.0,
+    "ms_p50": 169.53,
+    "mean_rows_returned": 10,
+    "exact_mean_rows": 10
+   }
+  },
+  "200": {
+   "unfiltered": {
+    "recall_at_10": 1.0,
+    "ms_p50": 6.89,
+    "ms_p95": 8.5,
+    "end_to_end_ms_p50": 84.72
+   },
+   "type_filter": {
+    "recall_at_10": 1.0,
+    "ms_p50": 7.0,
+    "mean_rows_returned": 10
+   },
+   "per_paper_filter": {
+    "recall_at_10": 1.0,
+    "ms_p50": 151.58,
+    "mean_rows_returned": 10,
+    "exact_mean_rows": 10
+   }
+  }
+ },
+ "stored_vector_self_check": {
+  "queries": 300,
+  "k": 10,
+  "exact_ms_p50": 36.0,
+  "exact_ms_p95": 68.27,
+  "hnsw": {
+   "40": {
+    "recall_at_k": 0.99,
+    "self_is_first": 0.99,
+    "ms_p50": 1.93,
+    "ms_p95": 2.72,
+    "uses_index": true
+   },
+   "100": {
+    "recall_at_k": 0.999,
+    "self_is_first": 0.9967,
+    "ms_p50": 2.74,
+    "ms_p95": 3.73,
+    "uses_index": true
+   }
+  }
+ },
+ "sizes_mb": {
+  "embedding_cache": 60.8,
+  "chunk_embeddings": 116.5,
+  "chunk_embeddings_hnsw_s1": 57.2
+ },
+ "full_run": {
+  "chunks_embedded": 27340,
+  "seconds": 2696.2,
+  "embed_seconds": 2602.0,
+  "store_seconds": 87.9,
+  "embed_chunks_per_s": 10.5,
+  "store_rows_per_s": 311.0
+ },
+ "sample_512_batch_16_chunks_per_s": 10.8,
+ "sample_512_batch_32_chunks_per_s": 7.9,
+ "rss_mb_peak": 813,
+ "power": "mains",
+ "cpu_freq_mhz": 1400
+}
