@@ -74,3 +74,5 @@ ignore = []
 "src/rag_papers/profiling/report_markdown.py" = ["E501"]
 # Read-only report queries interpolate only a constant SQL fragment (never input).
 "src/rag_papers/ingest/report.py" = ["S608"]
+# Filter SQL concatenates only constant fragments; every user value is a bound parameter.
+"src/rag_papers/retrieval/filters.py" = ["S608"]

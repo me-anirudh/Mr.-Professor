@@ -1912,3 +1912,56 @@ Entry template:
   `README.md`, `Decisions.md`.
 - **Outcome:** Phase 4 is complete. Phase 5 starts from the handoff in
   PROJECT_STATE.md.
+
+## 2026-11-20 — `feat(retrieval): add modular hybrid retrieval engine with filters, fusion, dedupe and context expansion`
+
+- **Context:** Phase 5 needs a retrieval engine that does the following:
+  - uses the Phase 4 embeddings and pgvector index;
+  - finds exact technical terms;
+  - applies metadata filters correctly;
+  - fuses retrievers without adding incomparable scores;
+  - preserves provenance;
+  - is inspectable stage by stage.
+
+  It must use the Phase 2 interfaces (Retriever, Fuser, Reranker, ContextBuilder) and no
+  framework.
+- **Decision:** `rag_papers.retrieval`, with one module per stage (see CODE_UNDERSTANDING.md).
+  - **Keyword retrieval:** BM25 via `bm25s` over a research-aware tokenizer, as
+    application-side BM25, a documented ARCHITECTURE §5.7 alternative.
+    - pg_textsearch (the planned BM25) needs the production image, which can't run
+      without WSL.
+    - Built-in FTS has no IDF, and is kept as a measured comparison.
+    - The BM25 index is cached and fingerprinted against the chunk table, so it can't
+      drift from Postgres.
+  - **Filters:** resolved once into allowed active files plus a chunk SQL predicate.
+    - Both retrievers apply the same plan.
+    - Sparse metadata fields report coverage instead of silently excluding papers.
+  - **Dense search under filters:** exact for selective filters (≤ 25 files). HNSW with
+    `ef_search = max(200, k)` otherwise, re-run exactly when post-filtering returns fewer
+    than k rows.
+  - **Fusion:** RRF by rank (default `k = 60`). Normalised-score fusion is available for
+    the evaluation; raw cosine and BM25 scores are never added.
+  - **Dedupe:** identical texts are collapsed (59 boilerplate groups found in Phase 4).
+  - **Context expansion:** within the same section only, under a token budget.
+  - **Query parsing:** an author or ID is applied only when it matches the corpus;
+    caller-supplied filters win.
+  - Defaults for the open choices (stemming, title in the BM25 text, fusion, per-paper
+    cap, reranking, query enhancement) are set by the evaluation that follows, not
+    assumed.
+- **Alternatives considered:**
+  - LangChain / LlamaIndex retrievers: rejected in Phase 2 (§5.2).
+  - FTS as the only lexical retriever: no IDF; measured next.
+  - Score addition (dense + BM25): different, uncalibrated scales.
+  - Whole-parent context by default: up to 1,500 tokens per hit; neighbours are tighter.
+- **Files affected:** `src/rag_papers/retrieval/*`, `tests/test_retrieval.py`,
+  `pyproject.toml` (S608 exemption for the filter compiler), `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:**
+  - 26 tests in `tests/test_retrieval.py`: unit tests, real-PostgreSQL integration tests
+    with a bag-of-words embedder, and one real-model test.
+  - **Smoke run on the real corpus:**
+    - "greedy coordinate gradient" puts the GCG paper first;
+    - "papers by Hubinger" parses to a 5-paper filter and uses the exact search path;
+    - an off-topic query's top dense similarity is 0.57, against 0.74–0.94 for in-scope
+      questions.
+- **Outcome:** a working engine. Quality evaluation and the default settings follow.

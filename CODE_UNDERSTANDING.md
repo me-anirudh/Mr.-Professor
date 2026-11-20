@@ -362,6 +362,95 @@ Informational checks never fail.
 - `[integration, real PostgreSQL + fake embedder]` tests: idempotency, invalid or too-long inputs, cache restore after reprocessing, incremental new versions and prune, interrupted-run resume, model mismatch, bad vectors, rate limits and transient errors, database failures, a second model built alongside the active set with gated activation, stale and orphan detection, and a paper with no title.
 - `[integration, real model]`: the pinned bge-small loaded offline. Skipped if the model isn't cached.
 
+### Retrieval engine (Phase 5): `src/rag_papers/retrieval/`
+
+CLI: `python -m rag_papers.retrieval search "question" [filters] [--explain] [--json]`.
+Defaults and evidence for every choice are in `docs/experiments/RETRIEVAL_EVALUATION.md`.
+
+**Execution flow of `RetrievalPipeline.search(text, filters, **overrides)`:**
+1. `warm_up`: loads the query embedder (checked against the active embedding set), the BM25
+   index and any reranker. This is excluded from stage timings.
+2. `query.QueryProcessor.process`: normalises whitespace and keeps the original question
+   (`Query.text`). It parses explicit filters from the text:
+   - arXiv IDs;
+   - years ("in", "since", "before", "between");
+   - authors ("by X", "X et al.").
+
+   An author or ID is applied only if it matches at least one paper in the corpus, and
+   filters passed by the caller always win. Each parse is recorded in `Query.notes`, and
+   parsed phrases are removed from the search text (`Query.search`). It then classifies
+   intent with rules. Optionally it expands acronyms (corpus-mined) in the keyword query
+   only (`Query.lexical`) and decomposes "A vs B" questions into `sub_queries`.
+3. `filters.compile_filters` returns a `FilterPlan`:
+   - **Paper-level filters** (title, authors, years, DOI, domain, categories, keywords,
+     IDs) resolve to the allowed active files through `document_metadata_resolved`, with
+     per-field `coverage` counts.
+   - **Chunk-level filters** become a SQL predicate: no parents, the default exclusions
+     (reference, appendix, template) unless overridden, chunk and section types, section
+     path, and first page.
+4. One ranked list per retriever and query variant (main query plus sub-queries):
+   - **`dense.DenseRetriever`:** cosine similarity over `chunk_embeddings` of the active
+     set.
+     - Selective paper filters (≤ `exact_search_max_files` = 25 files) use exact search
+       over those files.
+     - Otherwise HNSW with `hnsw.ef_search = max(200, k)`.
+     - A filtered HNSW query that returns fewer than k rows is re-run exactly (pgvector
+       0.6 post-filters).
+   - **`lexical.BM25Retriever`:** bm25s, Lucene BM25 with `k1 = 1.5`, `b = 0.75`, over
+     the `research/v1` tokenizer:
+     - joined technical tokens such as `gpt-4` and `x_t` are kept, and their parts are
+       emitted too;
+     - stopwords are removed;
+     - Snowball stemming is optional, and applies to purely alphabetic tokens only.
+
+     The index covers child chunks of active files, prefixed with the title and section
+     path. It is cached in `DATA_DIR/retrieval/bm25/<fingerprint>` and rebuilt when any
+     chunk, title or tokenizer setting changes (7 s for 28,000 chunks). Filters are
+     applied as a row mask.
+   - **`lexical.FTSRetriever`:** the PostgreSQL GIN `tsv`, an OR of lexemes ranked by
+     `ts_rank_cd`, kept for comparison.
+5. `fusion`:
+   - `rrf_fuse` (weighted RRF, `k = 60`; ranks only) or `normalized_fuse` (per-list
+     min-max, then a weighted sum).
+   - `dedupe` collapses identical chunk texts, keeping the best-ranked copy and recording
+     the collapsed ids.
+   - `cap_per_paper` is optional.
+6. `rerank.CrossEncoderReranker`: optional, scores the top `rerank_depth` against the
+   original question.
+7. Top k, then `context.expand`. The `neighbors` strategy takes adjacent child chunks of
+   the same section by position, nearest first, within `context_max_tokens`. The `parent`
+   strategy takes the parent chunk if it fits. `shared_with` lists overlapping results.
+8. `RetrievalResult` contains:
+   - candidates with full provenance (arXiv ID, title, file version, section path and
+     type, pages, chunk id and type, year, authors), `ranks` and raw `scores` per stage,
+     `final_rank`, `duplicates` and `context`;
+   - every stage's ranked list (`stages`);
+   - `timings_ms`;
+   - `diagnostics`: intent, notes, filter coverage, matched papers, the dense path taken,
+     top dense similarity, lexical coverage and candidate counts;
+   - `insufficient`: a heuristic, not a probability.
+
+   Logging records a hash of the question, its length, intent, counts and timings, never
+   question or passage text.
+
+**Tests (`tests/test_retrieval.py`):**
+- **`[unit]`:** tokenizer, acronym mining, RRF and normalized fusion, dedupe and cap,
+  intent and decomposition rules, config validation.
+- **`[integration, real PostgreSQL + bag-of-words embedder]`:**
+  - the dense model check and cosine ordering;
+  - exact rare-term BM25 hits, the cache round trip and fingerprint invalidation;
+  - FTS;
+  - 8 filter combinations returning exactly the matching chunks;
+  - default exclusions and explicit inclusion;
+  - provenance and the stage trace against the database;
+  - dedupe;
+  - safe filter parsing;
+  - insufficient results;
+  - context expansion staying in its section;
+  - comparison decomposition;
+  - reranker protocol behaviour.
+- **`[integration, real model]`:** the MiniLM cross-encoder, skipped if not cached.
+
 ### Provenance audit: `scripts/audit_chunk_provenance.py`
 
 Read-only check over every child chunk of the active files: referenced blocks exist,
