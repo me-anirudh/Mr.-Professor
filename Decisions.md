@@ -2064,3 +2064,61 @@ Entry template:
     provenance.
 - **Outcome:** Phase 5 is complete; Phase 6 (generation) is blocked only on Anthropic
   credentials.
+
+## 2026-11-21 — `feat(generation): add evidence construction, grounded prompting, Claude client and citation validation`
+
+- **Context:** Phase 6 needs answers grounded in the retrieved passages, with citations
+  that map to stored records and are checked rather than trusted. No Anthropic
+  credentials are configured on this machine.
+- **Decision:**
+  - **Native citations** (ARCHITECTURE §10): every evidence unit is sent as a
+    `search_result` block with citations enabled.
+    - Its `source` is a stable id (`arxiv:<id>v<version>#chunk=<id>`).
+    - Its content is one text block per passage, so citations point at real block
+      ranges.
+    - The model never writes citation metadata; it comes from our records.
+  - **Free-text answers, structured by code:** citations can't be combined with
+    `output_config.format` (the API returns a 400), so the answer follows a line
+    contract (`Status:`, sentence markers, `Uncertainty:`) that is parsed and validated.
+  - **Pages from parser blocks:** `chunks.metadata.block_ordinals` → `blocks.page_number`
+    gives a passage's page. Otherwise the chunk's range is used, labelled
+    `page_precision = "chunk"`. Pages never come from chunk indexes.
+  - **Two-level validation:**
+    - deterministic structural checks against the evidence sent and the database;
+    - a lexical support heuristic per claim, with number checks.
+
+    Invalid citations are dropped and reported. A citation alone never makes a claim
+    "supported".
+  - **Claude client:**
+    - `messages.stream(...).get_final_message()` with `output_config.effort`;
+    - no `thinking` or sampling parameters (Opus 5.5 rejects them);
+    - server-side refusal fallbacks on (ARCHITECTURE §5.8), retried once without them
+      if rejected;
+    - typed `LLMError` kinds.
+  - **`ExtractiveLLM`:** an offline stand-in, so the whole pipeline runs and is tested
+    without credentials. It is labelled and never reported as answer quality.
+- **Alternatives considered:**
+  - JSON structured output with model-written citation ids: rejected. It can't use
+    native citations, and the ids would be model-generated, so fabrication would have
+    to be caught afterwards.
+  - Per-chunk search results without paragraph splitting: rejected. Citations would
+    cover whole chunks, too coarse for claim checking.
+  - Mocking the SDK: kept to SDK-shaped dicts in `convert_message` tests; no
+    network-level mock.
+- **Files affected:** `src/rag_papers/generation/{__init__,evidence,prompts,llm,answer,validate,schema}.py`,
+  `tests/test_generation.py`, `pyproject.toml` (the `generation` and `api` extras),
+  `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** 7 tests in `tests/test_generation.py`, and 34 tests together with
+  the retrieval suite.
+  - **Unit:** message assembly and roles, SDK-response conversion including refusals,
+    parsing of claim kinds and format errors.
+  - **Integration against pgserver:**
+    - reference and source ids, with pages checked against the database (block and
+      chunk precision);
+    - redundancy removal and the token budget;
+    - validation of a real citation;
+    - rejection of fabricated index, range, source and quotation;
+    - flagging of a number the cited passage doesn't contain;
+    - the offline stand-in, end to end.
+- **Outcome:** the generation core works on real data without a model. No real-Claude
+  answer has been produced, so answer and citation quality are unmeasured.

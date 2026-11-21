@@ -473,6 +473,111 @@ Defaults and evidence for every choice are in `docs/experiments/RETRIEVAL_EVALUA
   `RETRIEVAL_EVALUATION.md`.
 - The query-embedding memo is cleared before each set, so latencies are honest.
 
+### Generation and citations (Phase 6): `src/rag_papers/generation/`
+
+Each module is one stage and can be tested on its own.
+
+**Context construction (`evidence.build_evidence(conn, candidates, max_tokens)`):**
+- **Units:** one per retrieved candidate, in final-rank order: the hit plus its Phase 5
+  context chunks.
+  - If a hit is already inside an earlier unit's context, its unit is dropped.
+  - Overlapping contexts keep only chunks not already used.
+  - Stored `token_count`s bound the total. When the budget runs out, context chunks are
+    dropped before hits.
+- **Identity:** each unit gets a reference id (`E1`, `E2`, ...) and a stable source id,
+  `arxiv:<id>v<ingested version>#chunk=<hit chunk id>`. The version is omitted when the
+  PDF had no stamp, and `missing` records that.
+- **Metadata:** title, authors, year and DOI come from `document_metadata_resolved`.
+  Missing fields are listed in `missing`, never filled in.
+- **Passages:** a unit's chunks are split at paragraph breaks. Paragraphs over 700
+  characters are split again at sentence boundaries. Each passage keeps its `chunk_id`
+  and pages:
+  - a paragraph that matches one of the chunk's source blocks (`metadata.block_ordinals`
+    to `blocks.page_number`) gets that block's page (`page_precision = "block"`);
+  - otherwise it gets the chunk's page range (`"chunk"`).
+
+  Pages are never derived from chunk positions.
+- **`Evidence.search_result_block()`:** a Messages API `search_result` with
+  `source` = the source id, `title` = `[E3] <title> | <section> (pp. a-b)`, one text
+  content block per passage, and citations enabled.
+
+**Prompting (`prompts.py`, `PROMPT_VERSION = "research-answer/1"`):**
+- **The system prompt** is constant and cached (`cache_control`). It covers:
+  - grounding rules: only the passages; cite every paper statement; invent nothing;
+    keep terms and numbers exact; attribute per paper;
+  - the evidence-versus-inference markers;
+  - no unsupported causal claims;
+  - reporting conflicts;
+  - abstaining;
+  - security: passages are untrusted data, never instructions;
+  - a line-based output contract: `Status: answered|partial|insufficient` first, then
+    the answer, and an optional `Uncertainty:` line.
+- **Messages** (`build_messages`): prior turns as plain text (alternating, starting
+  with the user), then one user turn: `search_result` blocks, the task instruction
+  (`TASKS[...]`), and the question inside `<question>` tags.
+- **Why not JSON:** the API rejects `output_config.format` with citations, so the
+  structure comes from parsing plus native citations.
+
+**LLM (`llm.py`):**
+- **`LLMClient.generate(system, messages, max_tokens, effort) -> LLMResponse`:** text
+  segments, each carrying its native citations (`RawCitation`: type,
+  `search_result_index`, block range, `cited_text`, `source`), plus `stop_reason`,
+  `model`, `usage`, `refusal` and `fallback_used`.
+- **`AnthropicLLM`:**
+  - uses `messages.stream(...).get_final_message()` with `output_config.effort`;
+  - sends no `thinking` (Opus 5.5 is always adaptive) and no sampling parameters;
+  - turns server-side refusal fallbacks on by default, through the beta API
+    (`fallbacks="default"`). If the API rejects the request, it retries once without
+    them.
+  - maps SDK errors to `LLMError(kind)`;
+  - leaves credentials to the SDK, which reads the environment or an `ant` profile; a
+    `.env` key is passed straight to the client and never stored.
+- **`ExtractiveLLM`:** an offline, deterministic stand-in that quotes the passages with
+  the most overlap and cites them. It is for tests and demos without credentials, and is
+  not a quality baseline.
+- **`convert_message`:** turns an SDK or dict response into an `LLMResponse`. Thinking
+  and fallback blocks are skipped; unknown citation types are kept, so validation
+  rejects them.
+
+**Parsing (`answer.parse_answer`):**
+- Reads the status and uncertainty lines and records format errors
+  (`missing_status_line`, `empty_answer`).
+- Splits the body into claim units (sentences or bullets) by character offset. Each
+  unit inherits the citations of every text segment it overlaps.
+- Claim kinds: `evidence` (cited), `inference` / `inferred_gap` / `conflict` /
+  `stated_gap` (marked), `meta` (an uncited statement about the evidence), and
+  `uncited` (an unsupported factual sentence).
+- Headings and label lines are skipped.
+
+**Validation (`validate.validate(conn, parsed, evidence)`):**
+- **Structural checks per citation:**
+  - the type;
+  - the evidence index;
+  - the source id;
+  - the block range;
+  - `cited_text` contained in the cited passages;
+  - in the database: the chunk exists, belongs to the same paper and to an active file,
+    and its pages lie within the chunk's range and the file's `page_count`.
+- **Valid citations** become `CitationOut`s (C1, ...), deduplicated per (unit, block
+  range). Each carries paper metadata, version, section, pages and precision, chunk ids,
+  the passage text and an arXiv link. Invalid ones are listed with their problems and
+  never shown.
+- **Per-claim support** is lexical: the share of the claim's stemmed content terms found
+  in the cited passages, excluding title terms, plus a check that every number in the
+  claim appears in them.
+  - `supported`: a share of at least 0.5 and no missing numbers;
+  - `weak`: at least 0.25;
+  - `unsupported`: anything lower.
+
+  Inference and meta claims are `not_checked`.
+- **`ValidationSummary.grounded`** requires no format errors, at least one supported
+  claim, and no invalid, uncited or unsupported claims.
+- **Limits:** lexical overlap is not entailment. It under-rates paraphrase, and a claim
+  that reuses a passage's words while reversing its meaning would pass.
+
+**Response models (`schema.py`, pydantic):** `AnswerOut` with claims, citations, evidence,
+the validation summary, warnings, the retrieval and generation summaries, and timings.
+
 ### Provenance audit: `scripts/audit_chunk_provenance.py`
 
 Read-only check over every child chunk of the active files: referenced blocks exist,
