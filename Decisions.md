@@ -2122,3 +2122,53 @@ Entry template:
     - the offline stand-in, end to end.
 - **Outcome:** the generation core works on real data without a model. No real-Claude
   answer has been produced, so answer and citation quality are unmeasured.
+
+## 2026-11-21 — `feat(generation): add research-task orchestration, conversations and answer storage`
+
+- **Context:** the generation core needed one flow from question to validated answer;
+  research capabilities (summary, comparison, limitations, gaps and others); follow-up
+  questions that don't contaminate retrieval; and server-side conversation state.
+- **Decision:**
+  - **One orchestrator** (`ResearchAssistant.ask`) for every capability.
+    - Capabilities differ only in the task instruction and retrieval plan, so no
+      endpoint duplicates retrieval or generation logic.
+    - Plans run several retrieval calls (per paper or per aspect) and merge them
+      round-robin, so every named paper or aspect gets evidence.
+  - **Abstention:** when nothing is retrieved, the answer is `insufficient` and the LLM
+    isn't called.
+  - **Ungrounded answers are downgraded:** an answer the model marks `answered` but that
+    carries no valid citation is reported as `insufficient`.
+  - **Provider failures** return status `error` with the retrieved evidence. They never
+    return a fabricated answer.
+  - **Follow-ups (ARCHITECTURE §11):** only questions detected as dependent are
+    rewritten; retrieval uses the standalone question. The rewrite is validated, with a
+    deterministic fallback. Generation answers the original question with the last 6
+    turns as plain text.
+  - **Migration 0007:** adds the task, standalone question, status and full structured
+    answer to `messages`, and `source_id` to `answer_citations`. The 0001 tables are
+    reused.
+- **Alternatives considered:**
+  - Always rewriting follow-ups: wastes a call, and can import unrelated history.
+  - Retrieving with the concatenated history: contaminates retrieval (the prompt
+    forbids it).
+  - Separate pipelines per capability: duplicated logic.
+  - Multi-query and HyDE: not added. They need an LLM call per query, and the Phase 5
+    retrieval evaluation showed no recall gap that would justify them.
+- **Files affected:** `src/rag_papers/generation/{tasks,conversation,orchestrator}.py`,
+  `db/migrations/0007_answers.sql`, `tests/test_generation.py`, `CODE_UNDERSTANDING.md`,
+  `Decisions.md`.
+- **Tests performed:** 14 generation tests. The 7 new ones are integration tests on
+  pgserver:
+  - end to end with the offline LLM, with citations and pages checked against `chunks`;
+  - persistence of messages, citations and traces;
+  - task plans: summary confined to its paper, comparison covering both papers,
+    synthesis breadth, limitation sections;
+  - the no-evidence and off-topic paths;
+  - timeout, refusal, uncited and fabricated-citation answers;
+  - a missing status line, and no LLM at all;
+  - 7 input-validation cases;
+  - follow-ups: independent, rewritten, and failed rewrite falling back to the heuristic,
+    with plain-text history;
+  - injected instructions staying inside `search_result` content.
+- **Outcome:** the flow works end to end with scripted and offline models. Real-Claude
+  answers are still untested, because there are no credentials.

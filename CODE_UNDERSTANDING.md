@@ -575,6 +575,56 @@ Each module is one stage and can be tested on its own.
 - **Limits:** lexical overlap is not entailment. It under-rates paraphrase, and a claim
   that reuses a passage's words while reversing its meaning would pass.
 
+**Research tasks (`tasks.py`):** each task is the same pipeline with an instruction
+(`prompts.TASKS`) and a retrieval plan, a list of `RetrievalCall`s merged round-robin with
+chunk dedupe and re-ranking.
+
+| Task | Retrieval plan |
+|---|---|
+| `qa` | The question |
+| `synthesis` | The question, k = 12 |
+| `methodology`, `findings` | One call per named paper |
+| `limitations` | As above, plus a call restricted to sections whose path contains "limitation" |
+| `summary` | Exactly one paper: aspect calls for overview (abstract sections), method, results and limitations, plus the question if one is given; no per-paper cap |
+| `comparison` | One call per paper (≥ 2), or the question with "A vs B" decomposition |
+| `gaps` | The question, a limitations / future-work query, and limitation sections |
+
+**Conversations (`conversation.py`, migration 0007):**
+- `ConversationStore` keeps turns in `conversations` and `messages`. Each turn records
+  the task, the standalone question, the status, and the full `AnswerOut` as JSON.
+- Citations go to `answer_citations`: shown ones with `verified = true`, rejected ones
+  with `verified = false` and their problems. Retrieval traces go to `retrieval_traces`.
+- `rewrite(question, history, llm, previous)` leaves an independent question untouched
+  (`is_dependent`: pronoun / reference / very-short rules), so unrelated history can't
+  reach retrieval.
+- A dependent question is rewritten by the LLM, using `REWRITE_SYSTEM` and effort low.
+  The rewrite is validated: one line, bounded length, not an answer. If that fails, the
+  previous standalone question is prepended (`heuristic`).
+- Generation receives the last 6 turns as plain text, and the original question.
+
+**Orchestrator (`orchestrator.ResearchAssistant.ask`):**
+1. **Validate the input.** `InputError(code)` covers `empty_question`,
+   `question_too_long`, `unknown_task`, `unknown_paper`, `unknown_conversation` and
+   `invalid_task_arguments`.
+2. **History and rewrite.**
+3. **Retrieval plan:** each call goes through `RetrievalPipeline.search`, and the results
+   are merged.
+4. **Nothing retrieved:** `insufficient`, without calling the LLM.
+5. **`build_evidence`.** If every call was flagged `insufficient`, the prompt carries a
+   weak-evidence note.
+6. **Generation.**
+   - No LLM, or an `LLMError`: status `error`, with the evidence still returned.
+   - `refusal`: `refused`.
+   - `max_tokens`: a truncation warning.
+7. **Parse and validate.** A missing status line becomes `partial` or `insufficient`.
+   An `answered` / `partial` reply with no valid citation becomes `insufficient`.
+   Warnings list removed invalid citations and uncited or unsupported claims.
+8. **Persist** the turn when a conversation is given, then return `AnswerOut`. Logs
+   carry a hash of the question plus counts and timings, never text.
+
+`GenerationConfig` defaults: effort medium, 4,000 output tokens, a 12,000-token evidence
+budget, k = 12 units, 6 history turns, at most 4,000 question characters.
+
 **Response models (`schema.py`, pydantic):** `AnswerOut` with claims, citations, evidence,
 the validation summary, warnings, the retrieval and generation summaries, and timings.
 
