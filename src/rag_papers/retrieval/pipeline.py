@@ -70,13 +70,17 @@ class RetrievalPipeline:
             )
         return self._dense
 
-    def bm25(self, stemming: bool = True) -> BM25Retriever:
-        key = (stemming,)
+    def bm25(self, stemming: bool = True, include_title: bool = True) -> BM25Retriever:
+        key = (stemming, include_title)
         if key not in self._bm25:
             idx = self._bm25_index
-            if idx is None or idx.tokenizer.stemming != stemming:
+            if idx is None or (idx.tokenizer.stemming, idx.include_title) != key:
                 idx = BM25Index.load_or_build(
-                    self.conn, self.cache_root, stemming=stemming, log=log.info
+                    self.conn,
+                    self.cache_root,
+                    stemming=stemming,
+                    include_title=include_title,
+                    log=log.info,
                 )
                 if self._bm25_index is None:
                     self._bm25_index = idx
@@ -96,7 +100,7 @@ class RetrievalPipeline:
         if "dense" in cfg.retrievers:
             self.dense()
         if "bm25" in cfg.retrievers or cfg.expand_acronyms:
-            self.bm25(cfg.bm25_stemming)
+            self.bm25(cfg.bm25_stemming, cfg.bm25_include_title)
         if cfg.rerank_model:
             self.reranker(cfg.rerank_model)
 
@@ -119,7 +123,11 @@ class RetrievalPipeline:
             timings[name] = round((now - t) * 1000, 2)
             t = now
 
-        acronyms = self.bm25(cfg.bm25_stemming).index.acronyms if cfg.expand_acronyms else {}
+        acronyms = (
+            self.bm25(cfg.bm25_stemming, cfg.bm25_include_title).index.acronyms
+            if cfg.expand_acronyms
+            else {}
+        )
         q = QueryProcessor(self.conn, acronyms, cfg.expand_acronyms, cfg.decompose).process(
             text, filters
         )
@@ -148,7 +156,7 @@ class RetrievalPipeline:
                         res = [s for s in res if s.score >= cfg.min_dense_similarity]
                         res = [replace(s, rank=i) for i, s in enumerate(res, 1)]
                 elif name == "bm25":
-                    res = self.bm25(cfg.bm25_stemming).search(
+                    res = self.bm25(cfg.bm25_stemming, cfg.bm25_include_title).search(
                         q.lexical if vi == 0 else v, cfg.lexical_k, plan
                     )
                 else:
@@ -193,7 +201,7 @@ class RetrievalPipeline:
         diag["top_dense_similarity"] = round(dense_main[0].score, 4) if dense_main else None
         if "bm25" in cfg.retrievers:
             diag["lexical_coverage"] = round(
-                self.bm25(cfg.bm25_stemming).index.coverage(q.lexical), 3
+                self.bm25(cfg.bm25_stemming, cfg.bm25_include_title).index.coverage(q.lexical), 3
             )
         diag["candidates"] = {k: len(v) for k, v in stages.items()}
         insufficient = not final or (

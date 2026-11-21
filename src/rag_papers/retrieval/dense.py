@@ -61,9 +61,16 @@ class DenseRetriever:
         self.ef_search = ef_search
         self.exact_search_max_files = exact_search_max_files
         self.last_path = ""
+        self._memo: dict[str, np.ndarray] = {}  # query text -> vector
 
     def encode(self, text: str) -> np.ndarray:
-        return self.embedder.embed([(self.set["query_instruction"] or "") + text])[0]
+        vec = self._memo.get(text)
+        if vec is None:
+            vec = self.embedder.embed([(self.set["query_instruction"] or "") + text])[0]
+            if len(self._memo) >= 4096:  # bounded: a long-running process cannot grow it
+                self._memo.clear()
+            self._memo[text] = vec
+        return vec
 
     def search(
         self, text: str, k: int, plan: FilterPlan, qvec: np.ndarray | None = None

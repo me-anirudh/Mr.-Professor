@@ -1965,3 +1965,72 @@ Entry template:
     - an off-topic query's top dense similarity is 0.57, against 0.74–0.94 for in-scope
       questions.
 - **Outcome:** a working engine. Quality evaluation and the default settings follow.
+
+## 2026-11-21 — `feat(eval): evaluate retrieval configurations and set evidence-based retrieval defaults`
+
+- **Context:** The engine's open choices needed evidence rather than assumptions:
+  - stemming;
+  - title in the BM25 text;
+  - fusion method and weights;
+  - per-paper cap;
+  - chunk-type exclusions;
+  - query enhancement;
+  - reranking;
+  - the insufficient-evidence threshold.
+
+  Phase 2's silver set (titles and abstracts) only tests paper lookup, so it can't judge
+  conceptual or multi-paper questions.
+- **Decision:**
+  - **Dev set:** `eval/retrieval/dev_v1.jsonl`, 90 questions in 12 categories. Relevance
+    comes from checkable evidence, recorded per question:
+    - phrase occurrence in SQL;
+    - registry metadata;
+    - title-based paper sets chosen by the assistant;
+    - phrase absence for out-of-scope questions.
+  - **Harness:** `scripts/evaluate_retrieval.py`, which also re-runs the 424-query silver
+    set. Results are in `docs/experiments/RETRIEVAL_EVALUATION.md`.
+  - **Defaults adopted:**
+
+    | Setting | Default | Evidence |
+    |---|---|---|
+    | Retrievers | hybrid dense + BM25, RRF `k = 60`, equal weights | Dev MRR@10: hybrid 0.951 vs dense 0.918 vs BM25 0.921. RRF `k = 20`, weights 2:1 either way, and normalised fusion are all within ±0.002: no reason to tune. |
+    | BM25 | stemming on; title and section path indexed | Dev MRR: no stemming 0.883; no title 0.807, silver title MRR 0.869. |
+    | Appendices | kept; references and templates still excluded | Dev MRR 0.951 → 0.959. Paraphrase MRR 0.889 → 1.0. Silver title MRR loses 1 query (1.0 → 0.995). Deviates from ARCHITECTURE §8.1, which assumed appendices were noise. |
+    | Per-paper cap | 2 | Dev recall@10 0.759 → 0.869 at equal MRR. Conceptual recall rises 0.39 → 0.69, filtered 0.65 → 0.92. |
+    | Dedupe | on | No measured quality change; it prevents duplicate boilerplate. |
+    | Acronym expansion, decomposition, rerank | off, available | See below. |
+    | Insufficient evidence | flagged when top dense similarity < 0.62 **and** lexical coverage < 0.8 | The only grid point with no in-scope false flags: 2/4 out-of-scope, 0/86 in-scope, 0/424 silver. |
+
+    - **Acronym expansion** lowers dev MRR (0.951 → 0.932); comparison MRR drops from
+      0.58 to 0.42.
+    - **Decomposition** leaves dev MRR at 0.950.
+    - **Rerankers** fail the pre-registered rule (gain ≥ 0.01 MRR and ≤ 1.5 s):
+      - MiniLM: 0.912 at 1.3 s;
+      - bge-reranker-base: 0.883 at 10.7 s.
+- **Alternatives considered:**
+  - FTS as the lexical retriever: dev MRR 0.638 and silver 0.596. On 150-word queries
+    it takes about 36 s.
+  - A cap of 3: recall 0.834.
+  - Routing short term queries to BM25: BM25 alone gets exact-phrase hit@1 0.87 vs
+    hybrid 0.73. Not adopted, because it would be tuned on the same 15 questions.
+  - Hybrid + cap 2 + BM25×2: silver +0.004, dev recall −0.013, within noise. Not
+    adopted, to avoid a tuned weight.
+- **Files affected:**
+  - `src/rag_papers/retrieval/{config,dense,pipeline}.py`:
+    - the defaults;
+    - `bm25_include_title`;
+    - a bounded query-embedding memo.
+  - `src/rag_papers/evaluation/retrieval_eval.py`, `scripts/evaluate_retrieval.py`,
+    `eval/retrieval/dev_v1.jsonl`.
+  - `docs/experiments/RETRIEVAL_EVALUATION.md` and its JSON.
+  - `tests/test_retrieval.py`: new default exclusions and a default-cap test.
+- **Tests performed:**
+  - 27 retrieval tests pass.
+  - Full evaluation on both sets for 22 configurations (rerankers on dev only).
+  - Full-pipeline latency with the defaults, including encoding and neighbour context:
+    p50 39 ms, p95 88 ms.
+- **Outcome / limitations:**
+  - Defaults are evidence-based on this corpus. The cap trades exact-phrase P@5
+    (0.57 → 0.44) for paper diversity; set `max_per_paper=None` for phrase lookups.
+  - Dev relevance sets are not human-labelled and may be incomplete.
+  - Only 4 out-of-scope questions exist, so the insufficient-evidence flag is weak.

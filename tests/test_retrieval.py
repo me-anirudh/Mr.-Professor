@@ -358,7 +358,9 @@ def pipe(db):
     from rag_papers.retrieval.pipeline import RetrievalPipeline
 
     conn, cache = db
-    return RetrievalPipeline(conn, RetrievalConfig(k=5), embedder=BowEmbedder(), cache_root=cache)
+    return RetrievalPipeline(
+        conn, RetrievalConfig(k=5, max_per_paper=None), embedder=BowEmbedder(), cache_root=cache
+    )
 
 
 def _eligible(conn, where: str = "true", params=()) -> set[int]:
@@ -366,7 +368,7 @@ def _eligible(conn, where: str = "true", params=()) -> set[int]:
         r[0]
         for r in conn.execute(
             "SELECT c.id FROM chunks c JOIN document_files f ON f.sha256 = c.file_sha256"  # noqa: S608
-            " AND f.is_active WHERE c.chunk_type NOT IN ('parent', 'reference', 'appendix',"
+            " AND f.is_active WHERE c.chunk_type NOT IN ('parent', 'reference',"
             f" 'template') AND {where}",  # test-only constant fragments
             params,
         )
@@ -482,11 +484,14 @@ def test_filters_return_exactly_the_matching_chunks(db, pipe, filters, where, pa
 
 
 def test_default_exclusions_and_explicit_inclusion(db, pipe) -> None:
-    """[integration] References/appendix are excluded by default and can be requested."""
+    """[integration] References are excluded by default (appendices are kept) and can be
+    requested explicitly."""
     r = pipe.search(
         "Christiano deep reinforcement learning human preferences", k=20, dense_k=50, lexical_k=50
     )
-    assert all(c.chunk_type not in ("reference", "appendix") for c in r.candidates)
+    assert all(c.chunk_type not in ("reference", "template") for c in r.candidates)
+    ra = pipe.search("prompts jailbreak appendix", k=20)
+    assert any(c.chunk_type == "appendix" for c in ra.candidates)
     r2 = pipe.search(
         "Christiano deep reinforcement learning human preferences",
         Filters(exclude_chunk_types=()),
@@ -592,7 +597,11 @@ def test_reranker_reorders_and_preserves_metadata(db) -> None:
             return order[:k]
 
     p = RetrievalPipeline(
-        conn, RetrievalConfig(k=5), embedder=BowEmbedder(), cache_root=cache, reranker=ByLength()
+        conn,
+        RetrievalConfig(k=5, max_per_paper=None),
+        embedder=BowEmbedder(),
+        cache_root=cache,
+        reranker=ByLength(),
     )
     r = p.search("language models", rerank_model="by-length", rerank_depth=5)
     lens = [len(c.text) for c in r.candidates]
@@ -630,3 +639,24 @@ def test_real_cross_encoder_ranks_relevant_passage_first(monkeypatch) -> None:
 def test_unused_imports_guard() -> None:
     """[unit] keep `replace` imported for parametrised configs."""
     assert replace(RetrievalConfig(), k=2).k == 2
+
+
+def test_default_config_caps_results_per_paper(db) -> None:
+    """[integration] The default config keeps at most 2 results per paper (evaluated
+    default, docs/experiments/RETRIEVAL_EVALUATION.md); None removes the cap."""
+    from collections import Counter
+
+    from rag_papers.retrieval.pipeline import RetrievalPipeline
+
+    conn, cache = db
+    p = RetrievalPipeline(conn, RetrievalConfig(k=10), embedder=BowEmbedder(), cache_root=cache)
+    assert RetrievalConfig().max_per_paper == 2
+    q = "language models attacks features preferences"
+    r = p.search(q)
+    assert r.candidates and max(Counter(c.arxiv_id for c in r.candidates).values()) <= 2
+    uncapped = p.search(q, max_per_paper=None)
+    assert max(Counter(c.arxiv_id for c in uncapped.candidates).values()) > 1
+    one = p.search(q, max_per_paper=1)
+    assert sorted(c.arxiv_id for c in one.candidates) == sorted(
+        {c.arxiv_id for c in uncapped.candidates}
+    )

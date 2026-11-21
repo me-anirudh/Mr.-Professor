@@ -386,8 +386,8 @@ Defaults and evidence for every choice are in `docs/experiments/RETRIEVAL_EVALUA
      IDs) resolve to the allowed active files through `document_metadata_resolved`, with
      per-field `coverage` counts.
    - **Chunk-level filters** become a SQL predicate: no parents, the default exclusions
-     (reference, appendix, template) unless overridden, chunk and section types, section
-     path, and first page.
+     (reference, template; appendices are kept, per the evaluation) unless overridden,
+     chunk and section types, section path, and first page.
 4. One ranked list per retriever and query variant (main query plus sub-queries):
    - **`dense.DenseRetriever`:** cosine similarity over `chunk_embeddings` of the active
      set.
@@ -414,7 +414,8 @@ Defaults and evidence for every choice are in `docs/experiments/RETRIEVAL_EVALUA
      min-max, then a weighted sum).
    - `dedupe` collapses identical chunk texts, keeping the best-ranked copy and recording
      the collapsed ids.
-   - `cap_per_paper` is optional.
+   - `cap_per_paper` keeps at most `max_per_paper` results per paper (default 2;
+     `None` disables it).
 6. `rerank.CrossEncoderReranker`: optional, scores the top `rerank_depth` against the
    original question.
 7. Top k, then `context.expand`. The `neighbors` strategy takes adjacent child chunks of
@@ -428,7 +429,9 @@ Defaults and evidence for every choice are in `docs/experiments/RETRIEVAL_EVALUA
    - `timings_ms`;
    - `diagnostics`: intent, notes, filter coverage, matched papers, the dense path taken,
      top dense similarity, lexical coverage and candidate counts;
-   - `insufficient`: a heuristic, not a probability.
+   - `insufficient`: a heuristic, not a probability. It is set when there are no results,
+     or when the top dense similarity is below 0.62 **and** lexical coverage is below 0.8
+     (calibrated on the dev set).
 
    Logging records a hash of the question, its length, intent, counts and timings, never
    question or passage text.
@@ -448,8 +451,27 @@ Defaults and evidence for every choice are in `docs/experiments/RETRIEVAL_EVALUA
   - insufficient results;
   - context expansion staying in its section;
   - comparison decomposition;
-  - reranker protocol behaviour.
+  - reranker protocol behaviour;
+  - the default per-paper cap.
 - **`[integration, real model]`:** the MiniLM cross-encoder, skipped if not cached.
+
+**Evaluation (`src/rag_papers/evaluation/retrieval_eval.py`, `scripts/evaluate_retrieval.py`):**
+- `load_dev` reads `eval/retrieval/dev_v1.jsonl`: 90 questions in 12 categories, with a
+  `judgement` per question saying where its relevance comes from.
+- `build_silver` builds 424 queries from registry titles and abstracts, filtered to
+  `min_page = 2`.
+- `run` calls `pipe.search` per question and records:
+  - papers, plus texts for phrase questions;
+  - `insufficient`;
+  - top dense similarity and lexical coverage;
+  - stage timings.
+- `score` computes paper-level MRR@10, Recall@10 and Hit@1, phrase Hit@1 and P@5, the
+  insufficient rate, and latency.
+- The script runs named configurations (`CONFIGS`, i.e. `RetrievalConfig` overrides). It
+  writes per-query files to `DATA_DIR/eval/retrieval/` (git-ignored) and the summary to
+  `docs/experiments/retrieval_evaluation.json`; `report` renders
+  `RETRIEVAL_EVALUATION.md`.
+- The query-embedding memo is cleared before each set, so latencies are honest.
 
 ### Provenance audit: `scripts/audit_chunk_provenance.py`
 

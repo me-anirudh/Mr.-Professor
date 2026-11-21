@@ -15,14 +15,15 @@ class RetrievalConfig:
     fusion: str = "rrf"  # rrf | normalized | none (single retriever)
     rrf_k: int = 60
     weights: tuple[float, ...] = ()  # per retriever, () = equal
-    # Excluded by default (ARCHITECTURE §8.1): bibliography, appendices, checklists.
-    default_exclude_chunk_types: tuple[str, ...] = ("reference", "appendix", "template")
+    # Excluded by default: bibliography and checklists. Appendices are kept (they hold
+    # experimental detail; dev MRR 0.951 -> 0.959, RETRIEVAL_EVALUATION.md).
+    default_exclude_chunk_types: tuple[str, ...] = ("reference", "template")
     min_dense_similarity: float | None = None  # drop dense hits below (uncalibrated!)
     ef_search: int = 200  # docs/experiments/VECTOR_INDEX_BENCHMARK.md
     exact_search_max_files: int = 25  # paper filters this selective use exact search
     dedupe: bool = True
-    max_per_paper: int | None = None  # None = no cap
-    rerank_model: str | None = None  # None = no reranking (default)
+    max_per_paper: int | None = 2  # dev recall@10 0.759 -> 0.869; None = no cap
+    rerank_model: str | None = None  # None = no reranking (rerankers lowered dev MRR)
     rerank_depth: int = 30
     context: str = "neighbors"  # none | neighbors | parent
     neighbor_window: int = 1
@@ -30,9 +31,11 @@ class RetrievalConfig:
     expand_acronyms: bool = False
     decompose: bool = False
     bm25_stemming: bool = True
-    # Insufficient-evidence heuristic (calibrated on the dev set; not a probability).
-    insufficient_dense_below: float = 0.0
-    insufficient_lexical_coverage_below: float = 0.0
+    bm25_include_title: bool = True  # index 'title section-path' with each chunk
+    # Insufficient-evidence heuristic: flag when BOTH signals are low. Calibrated on the
+    # dev set (2/4 out-of-scope flagged, 0/86 in-scope, 0/424 silver); not a probability.
+    insufficient_dense_below: float = 0.62
+    insufficient_lexical_coverage_below: float = 0.8
 
 
 def load_retrieval_config(base: RetrievalConfig | None = None, **overrides) -> RetrievalConfig:
