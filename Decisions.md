@@ -2034,3 +2034,33 @@ Entry template:
     (0.57 → 0.44) for paper diversity; set `max_per_paper=None` for phrase lookups.
   - Dev relevance sets are not human-labelled and may be incomplete.
   - Only 4 out-of-scope questions exist, so the insufficient-evidence flag is weak.
+
+## 2026-11-21 — `docs: record phase 5 completion, retrieval results and phase 6 handoff`
+
+- **Context:** Phase 5 ends. The architecture, state and README documents had to reflect
+  what was built and measured, and Phase 6 needed an exact interface to build on.
+- **Decision:**
+  - ARCHITECTURE §8.3 records the implementation and its deviations from §8.1–§8.2:
+    - application-side BM25;
+    - appendices kept;
+    - per-paper cap 2 in place of the 3-parents rule;
+    - interface signatures.
+  - §9 records each technique's measured status; roadmap row M4 is marked done.
+  - PROJECT_STATE records the verified results, limitations and the Phase 6 handoff.
+  - The README gains a retrieval section.
+  - A `retrieval` extra (bm25s, PyStemmer, sentence-transformers, numpy) is added, so
+    the runtime no longer depends on the Phase 2 `retrieval-eval` experiment extra.
+  - The CLI documents `--max-per-paper 0` (no cap).
+- **Alternatives considered:** reusing `retrieval-eval` as the runtime extra. Rejected,
+  because it is named and documented as experiment-only.
+- **Files affected:** `ARCHITECTURE.md`, `PROJECT_STATE.md`, `README.md`,
+  `Decisions.md`, `pyproject.toml`, `src/rag_papers/retrieval/{__main__,config}.py`
+  (comments and help only).
+- **Tests performed:**
+  - The full suite: 196 passed.
+  - ruff check and format are clean; the repo hygiene check is OK.
+  - `pip install -e ".[retrieval]"` works.
+  - The README search command works on the real corpus: GCG question, 72 ms, full
+    provenance.
+- **Outcome:** Phase 5 is complete; Phase 6 (generation) is blocked only on Anthropic
+  credentials.

@@ -3,7 +3,7 @@
 Persistent project memory. Read this first when resuming work. It is updated
 at every major milestone and at the end of every phase.
 
-_Last updated: 2026-11-19, end of Phase 4._
+_Last updated: 2026-11-21, end of Phase 5._
 
 ## Objective
 
@@ -18,7 +18,8 @@ evaluated.
 - **Phase 2 (architecture and technology selection): complete.**
 - **Phase 3 (document ingestion pipeline, roadmap M1–M2): complete.**
 - **Phase 4 (embeddings, vector storage and indexing: roadmap M3 dense part): complete.**
-- **Next: Phase 5, retrieval (hybrid search, filters, gold set: M4).** Not started.
+- **Phase 5 (advanced hybrid retrieval and reranking: roadmap M4): complete.**
+- **Next: Phase 6, grounded generation with citations (M5).** Not started.
 
 ## Dataset: verified findings
 
@@ -163,6 +164,13 @@ Sample: 8 papers, first ≤40 pages each.
   - An incremental, resumable indexer with a CLI and storage
     validation.
   - The HNSW benchmark (`docs/experiments/VECTOR_INDEX_BENCHMARK.md`).
+- **Phase 5 (retrieval, `src/rag_papers/retrieval/`):**
+  - Query processing, filter compilation, dense (pgvector) and BM25 retrievers (FTS for
+    comparison), RRF / normalised fusion, dedupe, per-paper cap, optional cross-encoder
+    reranking, and neighbour / parent context expansion.
+  - An inspectable `RetrievalResult`, plus the `search` CLI (`--explain`, `--json`).
+  - A 90-question dev set and an evaluation harness
+    (`docs/experiments/RETRIEVAL_EVALUATION.md`); defaults are set from it.
 
 ## Ingestion: verified results (Phase 3)
 
@@ -270,6 +278,54 @@ Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
 - **Memory:** 813 MB RSS at peak.
 - **Storage:** `chunk_embeddings` 116.5 MB, cache 60.8 MB.
 
+## Retrieval: verified results (Phase 5)
+
+Details: `docs/experiments/RETRIEVAL_EVALUATION.md`, ARCHITECTURE §8.3.
+
+- **Corpus searched:**
+  - 28,000 child chunks of 212 papers.
+  - References and templates are excluded by default; appendices are kept.
+  - The BM25 index builds in 7 s and is cached; it holds 272 acronyms mined from the
+    corpus.
+- **Dev set** (`eval/retrieval/dev_v1.jsonl`): 90 questions in 12 categories: exact
+  phrase, title, author, method, conceptual, paraphrase, multi-concept, comparison,
+  limitation, results, filtered and out of scope. Relevance comes from SQL phrase
+  matches, registry metadata or title-based paper sets. It is not human-labelled.
+- **Paper-level MRR@10 / Recall@10 on the dev set (71 paper-level questions):**
+
+  | Configuration | MRR@10 | Recall@10 |
+  |---|---|---|
+  | dense | 0.918 | 0.749 |
+  | BM25 | 0.921 | 0.761 |
+  | hybrid RRF | 0.951 | 0.746 |
+  | **defaults** (hybrid + appendices + cap 2) | **0.961** | **0.869** |
+
+- **Silver set (424 queries), mean MRR@10:** hybrid 0.984, dense 0.973, BM25 0.982,
+  FTS 0.596. The Phase 2 reference was 0.915–0.939, with different chunking.
+- **Exact phrases (15 questions):**
+
+  | Configuration | Hit@1 | P@5 |
+  |---|---|---|
+  | BM25 alone | 0.87 | 0.81 |
+  | hybrid | 0.73 | 0.57 |
+  | defaults (cap 2) | 0.87 | 0.44 |
+
+  The cap lowers P@5 because a phrase repeats within one paper.
+- **Rejected after measurement:**
+  - Acronym expansion: MRR 0.932.
+  - Decomposition: 0.950, no gain.
+  - FTS: 0.638.
+  - Reranking:
+    - MiniLM: 0.912 MRR, 1.3 s per query.
+    - bge-reranker-base: 0.883 MRR, 10.7 s per query.
+
+  Each remains available as an option.
+- **Insufficient-evidence flag:** dense < 0.62 and lexical coverage < 0.8. It flags 2/4
+  out-of-scope questions, 0/86 in-scope and 0/424 silver.
+- **Latency with defaults,** including encoding and context: p50 39 ms, p95 88 ms
+  (dense 28 ms, BM25 2 ms, context 5 ms). Warm-up, once per process, takes 7.9 s.
+- **Tests:** 196 pass (27 retrieval tests, including the real MiniLM cross-encoder).
+
 ## Key decisions (details in Decisions.md and ARCHITECTURE.md §5)
 
 1. The dataset is read-only and outside the repo. Metadata has two layers
@@ -279,7 +335,8 @@ Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
 3. The model-selection rules were fixed before measurement:
    - **Embedding:** bge-small is selected.
    - **Reranking:** demoted to an experiment.
-   - **Hybrid:** kept as provisional, behind a gold-set gate.
+   - **Hybrid:** adopted. It passed the gate on the Phase 5 dev set (0.951 vs BM25's
+     0.921).
 4. Citations come from Claude `search_result` blocks. Each citation maps
    deterministically to a chunk, version, page and section, and is verified
    on every answer.
@@ -310,6 +367,10 @@ Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
   4. `fix(index): make a no-op embedding run succeed with the real tokenizer`
   5. `perf(index): measure the vector index and choose ef_search from real queries`
   6. `docs: record phase 4 completion, verified index statistics and phase 5 handoff`
+- Phase 5 commits (oldest first):
+  1. `feat(retrieval): add modular hybrid retrieval engine with filters, fusion, dedupe and context expansion`
+  2. `feat(eval): evaluate retrieval configurations and set evidence-based retrieval defaults`
+  3. `docs: record phase 5 completion, retrieval results and phase 6 handoff`
      (the commit that adds this version)
 - Always verify with `git status`.
 
@@ -328,18 +389,18 @@ Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
 
 ## Outstanding issues
 
-- **Silver-set bias:** the silver labels favour lexical retrieval, so the
-  hybrid and reranker conclusions are provisional until the gold set
-  (M4).
+- **No human gold set yet:** the Phase 5 dev set is assistant-labelled.
+  Its relevant-paper sets may be incomplete, so measured MRR is a lower bound.
+  A human review of `eval/retrieval/dev_v1.jsonl` is the next step for
+  evaluation quality.
 - **Owner-visible trade-off:** Qwen3-Embedding-0.6B is the best dense
   model measured (hybrid mean MRR@10 0.938 vs bge-small's 0.915, and it
   beats BM25 on title queries). It failed the pre-registered cost rule on
   this CPU (about 9.8 h to embed, 608 ms per query). It is the first
   replacement candidate if the M4 gold set shows dense retrieval is the
   bottleneck.
-- **Both rerankers hurt quality:** MiniLM and bge-reranker-base lowered
-  silver MRR and took 2.2 s and 13.3 s per query, so reranking is off by
-  default.
+- **Both rerankers hurt quality:** this was measured on the silver set in
+  Phase 2 and again on the dev set in Phase 5. Reranking is off by default.
 - **PyMuPDF licence:** it is AGPL-3.0, which is acceptable for private use.
   Replace it with pypdfium2 + pypdf if the system is ever distributed or
   served to third parties.
@@ -377,6 +438,20 @@ Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
   - **Real-model test coverage:** one real-model test, skipped when the
     model isn't cached. The other index tests use a fake embedder over a
     real database.
+- **Phase 5 limitations:**
+  - BM25 runs in the application (bm25s; memory use not measured). pg_textsearch
+    still needs the production image.
+  - The per-paper cap of 2 favours paper diversity over passages from a single
+    paper. Use `max_per_paper=0` for phrase lookups or single-paper questions.
+  - The insufficient-evidence flag rests on 4 out-of-scope questions: it is weak.
+  - Exact-phrase questions rank better with BM25 alone; there is no intent
+    routing.
+  - FTS is slow on long queries (about 36 s for 150 words). It is a comparison
+    retriever only.
+  - Query rewriting for follow-up turns, multi-query and HyDE need an LLM, so
+    they are deferred to Phase 6 or later.
+  - Filters parsed from the question are conservative: an author or ID applies
+    only when it matches the corpus. Years are parsed from fixed phrasings.
 - **Runner throughput:** a single huge paper is processed by one worker
   (no intra-document parallelism). On battery the full run took up to
   91 minutes.
@@ -385,15 +460,18 @@ Source: [docs/ingestion/INGESTION_REPORT.md](docs/ingestion/INGESTION_REPORT.md)
 
 ```bash
 cd C:/Users/aasth/RAG
-git status && git log --oneline | head -10      # clean tree; latest = phase 3 docs commit
+git status && git log --oneline | head -10      # clean tree; latest = phase 5 docs commit
 .venv/Scripts/python -m pip install -e ".[dev,profiling]"
-.venv/Scripts/python -m pytest                   # expect 169 passed (pgserver-backed DB tests included)
+.venv/Scripts/python -m pip install -e ".[retrieval]"            # BM25 + query embedder
+.venv/Scripts/python -m pytest                   # expect 196 passed (pgserver-backed DB tests included)
 # .env: DATASET_DIR=..., DATABASE_URL=pgserver:./data/pgdb (dev DB, git-ignored)
 HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.ingest run   # 212 unchanged in seconds
 .venv/Scripts/python scripts/audit_chunk_provenance.py           # expect "all checks passed"
 .venv/Scripts/python -m pip install -e ".[index]"                # embedding runtime
 HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.index embed  # 0 candidates when up to date
 .venv/Scripts/python -m rag_papers.index verify                  # expect OK; add --recall to measure
+HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.retrieval search "how does GCG work?" --explain
+HF_HUB_OFFLINE=1 .venv/Scripts/python scripts/evaluate_retrieval.py run --sets dev --configs hybrid_keep_appendix_cap2
 ```
 
 If `data/pgdb` is missing, the same `run` command rebuilds it from the PDFs
@@ -404,40 +482,53 @@ Read, in order: `PROJECT_STATE.md` → `ARCHITECTURE.md` (§6–§8, §16, §18)
 `docs/ingestion/INGESTION_REPORT.md` → `docs/experiments/CHUNKING_EXPERIMENT.md`
 → `Decisions.md` → `CODE_UNDERSTANDING.md`.
 
-## Next phase: Phase 5 (retrieval: M4)
+## Next phase: Phase 6 (grounded generation with citations: M5)
 
-**Inputs Phase 5 can rely on:**
-- **Active embedding set:**
-  `SELECT id, dimensions, query_instruction FROM embedding_sets WHERE status = 'active'`
-  (exactly one, enforced).
-- **Dense search:** queries must match the partial index exactly:
+**Blocker:** Anthropic credentials. Set `ANTHROPIC_API_KEY` in `.env` or create an
+`ant auth login` profile; never commit it. Default model: `claude-opus-5-5`
+(ARCHITECTURE §5.8).
 
-  ```sql
-  SET LOCAL hnsw.ef_search = 200;
-  SELECT chunk_id FROM chunk_embeddings WHERE embedding_set_id = :set
-  ORDER BY embedding::vector(384) <=> :q::vector(384) LIMIT :k;
-  ```
+**Retrieval API Phase 6 calls:**
 
-  Encode queries as `query_instruction + question`
-  (`EmbeddingConfig.query_instruction`); passages carry no instruction.
-- **Per-paper search:** filter `chunk_embeddings.file_sha256` on the
-  paper's active file. That's an exact search, about 1 ms.
-- **Citations and context:** join `chunk_embeddings.chunk_id` to
-  `chunks` (pages, section path, `parent_chunk_id` for context, block
-  ordinals), then `document_files` (version) and
-  `document_metadata_resolved` (title, authors, year).
-- **Default exclusions:** `chunk_type IN ('reference', 'appendix',
-  'template')`.
-- **Lexical search:** the `chunks.tsv` built-in FTS (GIN) exists. BM25
-  through pg_textsearch needs the production image (0003 is skipped on
-  pgserver).
+```python
+from rag_papers.retrieval.pipeline import RetrievalPipeline
+from rag_papers.retrieval.types import Filters
 
-**M4 to-do:**
-- Hybrid BM25/FTS + dense with RRF (k = 60) and metadata filters.
-- Collapse identical results.
-- Gold set of at least 80 questions; report Recall@10 and MRR.
-- Decide the hybrid default from the gold-set gate
-  (ARCHITECTURE §5.7, §8.2).
+pipe = RetrievalPipeline(conn, cache_root=settings.data_dir / "retrieval" / "bm25")
+pipe.warm_up()                                  # once per process (~8 s)
+res = pipe.search(question, Filters(...))       # defaults: k=10, hybrid RRF, cap 2
+```
 
-**Not done in Phase 4 (by design):** hybrid retrieval, BM25 queries,
-reranking, answer generation, API and UI.
+- **`res.candidates`** are ordered by `final_rank`. Each candidate carries:
+  - `provenance()`: arxiv_id, title, file_sha256, section path and type, pages,
+    chunk_id, chunk_type;
+  - `year`, `authors`;
+  - `text`: the matched child chunk;
+  - `context`: `{strategy, chunk_ids, text, tokens, pages, shared_with}`, the evidence
+    to send to the LLM; `shared_with` marks overlapping contexts to merge;
+  - `ranks` / `scores` per stage.
+- **`res.insufficient`:** the abstention signal for the answer policy (§10). Still
+  answer "not found in the corpus" when the passages don't support the question.
+- **`res.query.text`** is the original question. `res.query.notes` lists the filters
+  parsed from it, to show the user.
+- The file version for a citation is
+  `document_files.ingested_version WHERE sha256 = file_sha256` (NULL if the PDF has no stamp;
+  `documents.registry_latest_version` is the fallback).
+
+**M5 to-do (ARCHITECTURE §10, §18):**
+- A Claude client: streaming, prompt caching for the system prompt, refusal handling,
+  model fallbacks.
+- One `search_result` block per context unit:
+  - `source = arxiv:<id>v<version>#chunk=<chunk_id>`;
+  - `title = <title> — <section> (p. a–b)`;
+  - content split into paragraph text blocks;
+  - merge results whose context is in `shared_with`.
+- A deterministic citation verifier (block → chunk, exact `cited_text`,
+  `uncited_claims`) and an abstention path.
+- Prompt-injection tests: paper text is data, never instructions.
+- An answer evaluation over the dev set: citation precision, support (LLM judge) and
+  abstention on the out-of-scope questions.
+- LLM-dependent query features (follow-up rewriting; multi-query or HyDE only if the
+  evaluation shows recall gaps) belong here or in M6.
+
+**Not done in Phase 5 (by design):** answer generation, API, UI.

@@ -7,7 +7,8 @@ Filters: --arxiv-id ID... --title TEXT --author NAME... --year-from Y --year-to 
          --domain CAT... --category CAT... --keyword KW... --section-type T...
          --section TEXT --chunk-type T... --include-excluded
 Options: --retrievers dense,bm25 --fusion rrf|normalized|none --rerank MODEL
-         --context none|neighbors|parent --max-per-paper N --expand-acronyms --decompose
+         --context none|neighbors|parent --max-per-paper N (0 = no cap)
+         --expand-acronyms --decompose
 `--explain` prints each stage's ranked list with raw scores; passage text is truncated.
 Uses DATABASE_URL / DATA_DIR from .env; set HF_HUB_OFFLINE=1 to load models from cache.
 """
@@ -76,7 +77,7 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--fusion")
     s.add_argument("--rerank")
     s.add_argument("--context")
-    s.add_argument("--max-per-paper", type=int)
+    s.add_argument("--max-per-paper", type=int, help="default 2; 0 = no cap")
     s.add_argument("--expand-acronyms", action="store_true", default=None)
     s.add_argument("--decompose", action="store_true", default=None)
     s.add_argument("--explain", action="store_true")

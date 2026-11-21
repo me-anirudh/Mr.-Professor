@@ -10,7 +10,9 @@ papers, with citations a reader can verify.
 > The architecture and roadmap are in [ARCHITECTURE.md](ARCHITECTURE.md).
 > All 28,000 child chunks are embedded and indexed in pgvector
 > ([docs/experiments/VECTOR_INDEX_BENCHMARK.md](docs/experiments/VECTOR_INDEX_BENCHMARK.md)).
-> **Retrieval, generation, the API and the UI are not implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
+> Hybrid retrieval is implemented and evaluated
+> ([docs/experiments/RETRIEVAL_EVALUATION.md](docs/experiments/RETRIEVAL_EVALUATION.md)).
+> **Generation, the API and the UI are not implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## Capabilities
 
@@ -19,9 +21,10 @@ papers, with citations a reader can verify.
 | Robust ingestion of research-paper PDFs (text, sections, tables, OCR fallback, metadata with provenance) | Implemented (Phase 3) |
 | Structure-aware parent–child chunking | Implemented (Phase 3) |
 | Embedding and vector indexing (versioned sets, HNSW) | Implemented (Phase 4) |
-| Hybrid retrieval and reranking | Not yet implemented |
+| Hybrid retrieval (dense + BM25, RRF, metadata filters, dedupe, context expansion; optional reranking) | Implemented (Phase 5) |
 | Grounded answer generation with paper- and passage-level citations | Not yet implemented |
-| Evaluation harness (retrieval and answer quality) | Not yet implemented |
+| Evaluation harness: retrieval | Implemented (Phase 5) |
+| Evaluation harness: answer quality | Not yet implemented |
 | API and user interface | Not yet implemented |
 
 The selected stack is PostgreSQL 17 with pgvector and pg_textsearch (BM25),
@@ -114,6 +117,20 @@ python -m rag_papers.index verify --recall                 # storage checks + HN
 python -m rag_papers.index prune --inactive-files          # dry run; add --yes to delete
 HF_HUB_OFFLINE=1 python scripts/benchmark_vector_store.py  # -> docs/experiments/vector_index_benchmark.json
 ```
+
+## Hybrid retrieval (Phase 5)
+
+```bash
+python -m pip install -e ".[retrieval]"   # BM25 + query embedder
+HF_HUB_OFFLINE=1 python -m rag_papers.retrieval search "how does GCG find adversarial suffixes?" --explain
+HF_HUB_OFFLINE=1 python -m rag_papers.retrieval search "reward hacking" --year-from 2024 --author Hubinger --json
+HF_HUB_OFFLINE=1 python scripts/evaluate_retrieval.py run --sets dev silver   # all configs (rerankers are slow)
+python scripts/evaluate_retrieval.py report    # -> docs/experiments/RETRIEVAL_EVALUATION.md
+```
+
+Defaults: dense + BM25 fused with RRF; at most 2 results per paper; references and
+templates excluded; neighbour context. Every option is a `RetrievalConfig` field
+(`src/rag_papers/retrieval/config.py`) and can be overridden per call.
 
 ## Retrieval benchmark (Phase 2 experiment)
 

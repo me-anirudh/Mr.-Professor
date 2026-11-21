@@ -22,7 +22,7 @@ class RetrievalConfig:
     ef_search: int = 200  # docs/experiments/VECTOR_INDEX_BENCHMARK.md
     exact_search_max_files: int = 25  # paper filters this selective use exact search
     dedupe: bool = True
-    max_per_paper: int | None = 2  # dev recall@10 0.759 -> 0.869; None = no cap
+    max_per_paper: int | None = 2  # dev recall@10 0.759 -> 0.869; None/0 = no cap
     rerank_model: str | None = None  # None = no reranking (rerankers lowered dev MRR)
     rerank_depth: int = 30
     context: str = "neighbors"  # none | neighbors | parent

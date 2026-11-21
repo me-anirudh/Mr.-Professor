@@ -43,6 +43,13 @@ index = [
     "numpy>=2.0",
     "psutil>=5.9",  # memory measurement in scripts/benchmark_vector_store.py
 ]
+# Phase 5 retrieval runtime (BM25 + query embedder; the cross-encoder reranker is optional).
+retrieval = [
+    "sentence-transformers>=3.0",
+    "bm25s>=0.2",
+    "PyStemmer>=2.2",
+    "numpy>=2.0",
+]
 dev = [
     "pytest>=8.0",
     "ruff>=0.6",

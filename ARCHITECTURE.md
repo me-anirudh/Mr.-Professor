@@ -575,6 +575,40 @@ answer citations snapshot `cited_text` so history survives re-ingestion.
 
 Default parameters are starting points; M4 tunes them on the gold set.
 
+### 8.3 As implemented in Phase 5 (deviations from §8.1–§8.2)
+
+Code: `src/rag_papers/retrieval/`; evidence: `docs/experiments/RETRIEVAL_EVALUATION.md`;
+reasons: Decisions.md (2026-11-20, 2026-11-21).
+
+- **Keyword retrieval is application-side BM25** (`bm25s`, Lucene k1 = 1.5, b = 0.75), not
+  pg_textsearch: the production image needs WSL (§5.7 fallback). The index is fingerprinted
+  against the chunk table and cached under `DATA_DIR/retrieval/bm25/`. The tokenizer keeps
+  technical tokens (`gpt-4`, `x_t`) and stems alphabetic ones. Built-in FTS stays as a
+  comparison; it measured much worse (dev MRR@10 0.638).
+- **Filtered vector search** on pgvector 0.6 (no iterative scan) runs exact search for
+  selective filters (≤ 25 files). Otherwise it uses HNSW with `ef_search = max(200, k)`,
+  falling back to an exact re-run when post-filtering returns fewer than k rows.
+- **The hybrid gate passed:** on the 90-question dev set, hybrid RRF scores 0.951 MRR@10
+  against BM25 0.921 and dense 0.918. Hybrid is the default. The dev set is
+  assistant-labelled with checkable evidence; it is not the human gold set.
+- **Appendices are no longer excluded by default.** Keeping them raised dev MRR from 0.951
+  to 0.959; references and templates stay excluded.
+- **Diversity:** at most 2 child results per paper by default (dev recall@10 0.759 →
+  0.869). This replaces §8.2's "≤ 3 parents per paper"; MMR is not needed for now.
+- **Context:** the default is the `neighbors` strategy: adjacent child chunks of the same
+  section, within 1,200 tokens per result. `parent` is optional. Ranking information is
+  kept on every result.
+- **Insufficient evidence** is flagged when the top dense similarity is below 0.62 and
+  lexical coverage is below 0.8. This is a heuristic for the generator's abstention, not a
+  probability.
+- **Interfaces:**
+  - `Retriever.search(text, k, plan)` takes a compiled `FilterPlan`, so every retriever
+    applies identical filters.
+  - `Reranker.rerank(query, candidates, k)` operates on hydrated `Candidate`s, since a
+    cross-encoder needs the text.
+  - Context expansion is `context.expand(...)`; building `search_result` blocks is left
+    to the generator (Phase 6).
+
 ## 9. Advanced-RAG technique classification
 
 | Technique | Classification | Justification |
@@ -584,16 +618,17 @@ Default parameters are starting points; M4 tunes them on the gold set.
 | Hierarchical retrieval (doc → section → chunk) | **Experiment** | useful for "which papers discuss X"; test at M4 against flat retrieval |
 | Semantic embeddings | **Core** | paraphrase/concept queries; see §5.5 |
 | BM25 | **Core** | measured strongest single retriever on the silver sets (§5.7) |
-| Hybrid retrieval | **Core (provisional)** | expected to help paraphrased/conceptual questions; on the lexical silver sets it scored 0.915 vs BM25's 0.939 mean MRR@10, so the M4 gold gate decides (§8.2) |
+| Hybrid retrieval | **Core** | Phase 5 dev set: hybrid RRF 0.951 MRR@10 vs BM25 0.921 and dense 0.918; the §8.2 gate passed (§8.3) |
 | Reciprocal Rank Fusion | **Core** | parameter-light, score-scale-free; measured in the benchmark |
 | Metadata filtering | **Core** | DR-11; categories, dates, paper IDs, content types |
+| Corpus-mined acronym expansion | **Implemented, off** | lowered dev MRR (0.951 → 0.932) |
 | Query rewriting | **Core (follow-ups only)** | needed to resolve pronouns in multi-turn chat; single-turn queries are passed through |
 | Multi-query retrieval | **Experiment** | may help vague questions; costs an LLM call per query |
-| Query decomposition | **Future** | for multi-hop comparisons ("compare DPO and RLHF results"); needs gold multi-hop questions first |
-| HyDE | **Unnecessary (now)** | BM25 + dense already recover lexical/semantic matches on the silver sets (R@10 ≥ 0.98); HyDE adds an LLM call and hallucination risk; revisit only if gold-set recall on conceptual questions is low |
-| Cross-encoder reranking | **Experiment** | measured: both tested cross-encoders lowered silver MRR and took 2.2–13.3 s/query on this CPU; no candidate met the pre-registered rule (§5.9); retest on gold questions with accelerated or hosted rerankers |
+| Query decomposition | **Implemented, off** | rule-based "A vs B" sub-queries; no measured gain (dev MRR 0.950 vs 0.951) |
+| HyDE | **Unnecessary (now)** | needs an LLM call per query (outside Phase 5, which has no generation) and adds hallucination risk; Phase 5 dev MRR@10 is 0.951 without it, and conceptual-question MRR is 0.956; revisit if Phase 6 answer evaluation shows conceptual recall is the bottleneck |
+| Cross-encoder reranking | **Implemented, off** | dev set: MiniLM 0.912 MRR (1.3 s) and bge-reranker-base 0.883 (10.7 s) vs 0.951 without; both fail the pre-registered rule |
 | Context expansion (neighbours/parents) | **Core** | via parent chunks |
-| MMR / diversity | **Experiment** | the per-paper cap in §8.2 is the simple version; test MMR at M4 |
+| MMR / diversity | **Core (per-paper cap 2)** | dev recall@10 0.759 → 0.869 at equal MRR; MMR is not needed for now |
 | Context compression | **Unnecessary (now)** | 1M-token model context and a 12k budget; compression risks dropping cited spans |
 | Citation verification | **Core** | §10; DR-10 |
 
@@ -782,7 +817,7 @@ Milestones are sequential unless noted; each ends with tests, docs and a commit.
 | M1 | Extraction + metadata load (**done, Phase 3**) | 0001 | `rag_papers.ingest.extract`, quality gates, `documents/document_files/pages` loaded | 212/212 files loaded; fallback triggers on 2412.04984 pages; re-run is a no-op | gate thresholds mis-tuned |
 | M2 | Structure, normalisation, chunking (**done, Phase 3**) | M1 | sections, typed chunks, tables, captions, parent–child | no chunk crosses a section; refs/appendix/template tagged; checklist detected in the 4 known papers; token bounds hold | heading detection on 56 outline-less papers |
 | M3 | Indexing (**dense part done, Phase 4**; BM25 index pending the production image) | M2, 0002, 0003 | embeddings for all chunks, HNSW + BM25 indexes | counts match; `EXPLAIN` uses indexes; HNSW recall ≥ 0.98 vs exact; silver benchmark reproduced via SQL within ±0.02 MRR | CPU embedding time |
-| M4 | Retrieval service | M3 | hybrid + RRF + filters; optional rerank stage; gold set v1 (≥ 80 questions) | gold Recall@10 and MRR reported; **hybrid ≥ BM25-only on gold** (else BM25-only default); reranker experiment adopted only if it beats fusion within 1.5 s | gold-set effort; silver/gold disagreement |
+| M4 | Retrieval service (**done, Phase 5**; dev set v1 of 90 assistant-labelled questions, human gold labels pending) | M3 | hybrid + RRF + filters; optional rerank stage; gold set v1 (≥ 80 questions) | gold Recall@10 and MRR reported; **hybrid ≥ BM25-only on gold** (else BM25-only default); reranker experiment adopted only if it beats fusion within 1.5 s | gold-set effort; silver/gold disagreement |
 | M5 | Generation + citations | M4, API key | Claude client (streaming, search_result, fallbacks), verifier, abstention | 100 % structural citation verification; injection cases pass; judged support ≥ target set at M4 | refusals on attack-related content; cost |
 | M6 | API + conversations + logging | M5 | FastAPI app, SSE, traces, health | contract + streaming tests; p95 retrieval latency recorded | event-loop blocking by CPU work |
 | M7 | Frontend | M6 | React SPA (Ask, Library, Paper) | E2E smoke: ask → streamed answer → citation opens correct page | — |
