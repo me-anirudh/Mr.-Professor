@@ -294,6 +294,7 @@ def assistant(gdb, gpipe):
     from rag_papers.generation.orchestrator import GenerationConfig, ResearchAssistant
 
     def make(llm, **cfg):
+        cfg.setdefault("abstain_on_weak_retrieval", False)  # toy embedder: low similarities
         return ResearchAssistant(gdb[0], gpipe, llm, GenerationConfig(**cfg))
 
     return make
@@ -473,3 +474,126 @@ def test_injected_instructions_stay_in_evidence(gdb, assistant) -> None:
     ]
     assert in_results and INJECTION not in content[-1]["text"]
     assert call["system"][0]["text"] == prompts.SYSTEM_PROMPT
+
+
+# -- integration: HTTP API ----------------------------------------------------------------
+@pytest.fixture()
+def client(gdb, gpipe):
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from rag_papers.api.app import Services, create_app
+    from rag_papers.generation.orchestrator import GenerationConfig, ResearchAssistant
+
+    conn = gdb[0]
+    gpipe.warm_up()
+    svc = Services(
+        conn,
+        gpipe,
+        ResearchAssistant(
+            conn, gpipe, ExtractiveLLM(), GenerationConfig(abstain_on_weak_retrieval=False)
+        ),
+        threading.Lock(),
+        "extractive",
+    )
+    with TestClient(create_app(svc)) as c:
+        yield c
+
+
+def test_api_ask_conversation_and_citation_inspection(gdb, client) -> None:
+    """[integration] Ask in a conversation, read history, inspect citations and chunks;
+    every citation resolves to the stored chunk."""
+    h = client.get("/api/v1/health").json()
+    assert h["database"] == "ok" and h["embedding_set"]["dimensions"] == 64
+    assert h["llm"] == {"name": "extractive-offline", "available": True}
+    cid = client.post("/api/v1/conversations", json={"title": "dpo"}).json()["id"]
+    r = client.post(
+        f"/api/v1/conversations/{cid}/messages",
+        json={"question": "What loss does direct preference optimization use?"},
+    )
+    assert r.status_code == 200 and r.headers["x-request-id"]
+    ans = r.json()
+    assert ans["status"] == "answered" and ans["citations"] and ans["message_id"]
+    conv = client.get(f"/api/v1/conversations/{cid}").json()
+    assert [m["role"] for m in conv["messages"]] == ["user", "assistant"]
+    stored = client.get(f"/api/v1/messages/{ans['message_id']}/citations").json()["citations"]
+    assert [c["source_id"] for c in stored if c["verified"]] == [
+        c["source_id"] for c in ans["citations"]
+    ]
+    c0 = ans["citations"][0]
+    chunk = client.get(f"/api/v1/chunks/{c0['chunk_ids'][0]}").json()
+    assert c0["cited_text"] in chunk["text"] and chunk["arxiv_id"] == c0["arxiv_id"]
+    assert chunk["page_start"] <= c0["page_start"] <= c0["page_end"] <= chunk["page_end"]
+    assert chunk["source_id"].split("#")[0] == c0["source_id"].split("#")[0]
+
+
+def test_api_tasks_search_and_documents(client) -> None:
+    """[integration] Summary, comparison, retrieval-only search and the paper list."""
+    s = client.post("/api/v1/papers/2401.00001/summary", json={}).json()
+    assert s["task"] == "summary" and {e["arxiv_id"] for e in s["evidence"]} == {"2401.00001"}
+    c = client.post("/api/v1/compare", json={"paper_ids": ["2401.00001", "2401.00003"]}).json()
+    assert {e["arxiv_id"] for e in c["evidence"]} == {"2401.00001", "2401.00003"}
+    sr = client.post(
+        "/api/v1/search",
+        json={"question": "greedy coordinate gradient", "k": 3, "filters": {"year_from": 2024}},
+    ).json()
+    assert sr["results"] and all(r["year"] >= 2024 for r in sr["results"])
+    assert sr["evidence"][0]["passages"] and "ranks" in sr["results"][0]
+    docs = client.get("/api/v1/documents", params={"q": "sparse"}).json()
+    assert docs["total"] == 1 and docs["items"][0]["arxiv_id"] == "2401.00003"
+    d = client.get("/api/v1/documents/2401.00002").json()
+    assert d["files"][0]["version"] == 2 and d["sections"]
+
+
+def test_api_errors_are_problem_details(client) -> None:
+    """[integration] Validation, unknown ids and bad arguments -> RFC 9457 problems."""
+    cases = [
+        (client.post("/api/v1/ask", json={"question": "  "}), 422, "empty_question"),
+        (client.post("/api/v1/ask", json={"question": "x" * 4001}), 422, "validation_error"),
+        (
+            client.post("/api/v1/ask", json={"question": "q", "task": "poem"}),
+            422,
+            "validation_error",
+        ),
+        (client.post("/api/v1/ask", json={"question": "q", "extra": 1}), 422, "validation_error"),
+        (
+            client.post("/api/v1/ask", json={"question": "q", "paper_ids": ["9999.99999"]}),
+            404,
+            "unknown_paper",
+        ),
+        (
+            client.post("/api/v1/ask", json={"question": "q?", "conversation_id": "nope"}),
+            404,
+            "unknown_conversation",
+        ),
+        (
+            client.post("/api/v1/compare", json={"paper_ids": ["2401.00001"]}),
+            422,
+            "validation_error",
+        ),
+        (client.get("/api/v1/conversations/00000000-0000-0000-0000-000000000000"), 404, None),
+        (client.get("/api/v1/chunks/999999"), 404, None),
+        (client.get("/api/v1/documents/0000.00000"), 404, None),
+    ]
+    for r, status, code in cases:
+        assert r.status_code == status, r.text
+        assert r.headers["content-type"].startswith("application/problem+json")
+        assert r.json().get("code") == code
+
+
+def test_weak_retrieval_abstains_without_llm_call(assistant) -> None:
+    """[integration] With abstention on and a retrieval flagged insufficient (thresholds set
+    high for the toy corpus), no LLM call is made; evidence is still returned."""
+    llm = ExtractiveLLM()
+    a = assistant(llm, abstain_on_weak_retrieval=True)
+    a.pipeline.cfg = a.pipeline.cfg.__class__(
+        **{
+            **a.pipeline.cfg.__dict__,
+            "insufficient_dense_below": 1.01,
+            "insufficient_lexical_coverage_below": 1.01,
+        }
+    )
+    out = a.ask("What loss does direct preference optimization use?")
+    assert out.status == "insufficient" and out.warnings == ["weak_retrieval_abstained"]
+    assert out.evidence and not llm.calls and out.retrieval["insufficient"]

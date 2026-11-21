@@ -1,0 +1,132 @@
+{
+ "extractive": {
+  "overall": {
+   "llm": "extractive-offline",
+   "questions": 29,
+   "status": {
+    "answered": 25,
+    "insufficient": 4
+   },
+   "out_of_scope_abstained": "2/4",
+   "in_scope_answered_or_partial": "23/25",
+   "citations_shown": 73,
+   "citations_rejected_by_validator": 0,
+   "citations_failing_db_recheck": 0,
+   "claims": {
+    "evidence:supported": 210,
+    "evidence:unsupported": 3,
+    "meta:not_checked": 2,
+    "uncited:not_checked": 3
+   },
+   "grounded_answers": "20/27",
+   "relevant_paper_retrieved": "22/22",
+   "relevant_paper_cited": "21/22",
+   "latency_ms_p50": 151.4,
+   "latency_ms_max": 553.3,
+   "generation_ms_p50": 3.2,
+   "input_tokens_total": 0,
+   "output_tokens_total": 0
+  },
+  "per_category": {
+   "ambiguous": {
+    "n": 3,
+    "status": {
+     "insufficient": 1,
+     "answered": 2
+    },
+    "citations": 6,
+    "relevant_cited": 0
+   },
+   "comparison": {
+    "n": 3,
+    "status": {
+     "answered": 3
+    },
+    "citations": 9,
+    "relevant_cited": 3
+   },
+   "exact_finding": {
+    "n": 3,
+    "status": {
+     "answered": 3
+    },
+    "citations": 9,
+    "relevant_cited": 3
+   },
+   "filtered": {
+    "n": 1,
+    "status": {
+     "answered": 1
+    },
+    "citations": 3,
+    "relevant_cited": 1
+   },
+   "follow_up": {
+    "n": 2,
+    "status": {
+     "answered": 1,
+     "insufficient": 1
+    },
+    "citations": 3,
+    "relevant_cited": 1
+   },
+   "gaps": {
+    "n": 1,
+    "status": {
+     "answered": 1
+    },
+    "citations": 3,
+    "relevant_cited": 1
+   },
+   "insufficient": {
+    "n": 4,
+    "status": {
+     "insufficient": 2,
+     "answered": 2
+    },
+    "citations": 4,
+    "relevant_cited": 0
+   },
+   "limitations": {
+    "n": 2,
+    "status": {
+     "answered": 2
+    },
+    "citations": 6,
+    "relevant_cited": 2
+   },
+   "methodology": {
+    "n": 2,
+    "status": {
+     "answered": 2
+    },
+    "citations": 6,
+    "relevant_cited": 2
+   },
+   "multi_paper": {
+    "n": 3,
+    "status": {
+     "answered": 3
+    },
+    "citations": 9,
+    "relevant_cited": 3
+   },
+   "single_paper": {
+    "n": 3,
+    "status": {
+     "answered": 3
+    },
+    "citations": 9,
+    "relevant_cited": 3
+   },
+   "summary": {
+    "n": 2,
+    "status": {
+     "answered": 2
+    },
+    "citations": 6,
+    "relevant_cited": 2
+   }
+  }
+ }
+}

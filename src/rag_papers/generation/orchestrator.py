@@ -54,6 +54,9 @@ class GenerationConfig:
     k: int = 12  # evidence units requested from retrieval
     history_turns: int = 6
     max_question_chars: int = 4000
+    # Abstain without calling the LLM when every retrieval call is flagged insufficient
+    # (Phase 5 heuristic: 0/86 in-scope dev questions flagged, 2/4 out-of-scope).
+    abstain_on_weak_retrieval: bool = True
 
 
 def evidence_out(e: Evidence) -> EvidenceOut:
@@ -217,6 +220,17 @@ class ResearchAssistant:
         evidence = build_evidence(self.conn, merged, self.cfg.context_tokens)
         t = lap("context", t)
         ev_out = [evidence_out(e) for e in evidence]
+        if retrieval["insufficient"] and self.cfg.abstain_on_weak_retrieval:
+            out = AnswerOut(
+                **base,
+                status="insufficient",
+                answer="The corpus does not appear to contain evidence for this question: the "
+                "closest passages match it only weakly. They are listed for inspection.",
+                evidence=ev_out,
+                warnings=["weak_retrieval_abstained"],
+                generation={**gen, "skipped": "weak_retrieval"},
+            )
+            return self._finish(out, timings, t0, conversation_id)
         note = ""
         if retrieval["insufficient"]:
             note = (

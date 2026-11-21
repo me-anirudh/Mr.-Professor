@@ -2172,3 +2172,56 @@ Entry template:
   - injected instructions staying inside `search_result` content.
 - **Outcome:** the flow works end to end with scripted and offline models. Real-Claude
   answers are still untested, because there are no credentials.
+
+## 2026-11-21 — `feat(api): add the research RAG HTTP API, generation evaluation and weak-evidence abstention`
+
+- **Context:** the backend needed an HTTP interface (ARCHITECTURE §12) and a check of the
+  whole pipeline on the real corpus. The first real-corpus run showed out-of-scope
+  questions reaching the generator whenever passages matched them only weakly: 0/4 were
+  answered as insufficient by the pipeline itself.
+- **Decision:**
+  - **FastAPI app** with the §12 routes plus ask, summary, compare and message-citation
+    endpoints.
+    - Each one calls the same orchestrator.
+    - Strict request models; RFC 9457 errors with a code.
+    - Health reports LLM readiness.
+    - One connection per process behind a lock.
+    - No body logging.
+  - **Weak-evidence abstention:** if every retrieval call is flagged insufficient, the
+    answer is `insufficient` and the LLM isn't called; the evidence is still returned.
+    The Phase 5 calibration flagged 0/86 in-scope dev questions and 2/4 out-of-scope.
+    It can be switched off (`abstain_on_weak_retrieval`).
+  - **Offline stand-in changes:** it no longer pretends to rewrite follow-ups (it raises
+    `unavailable`, so the deterministic fallback runs). For questions with no content
+    terms, it cites the leading passages.
+  - **Generation evaluation:** 29 real-corpus questions, with an independent database
+    re-check of every shown citation. The Claude run is gated on credentials and an
+    explicit cost flag.
+  - **SSE streaming is deferred.** Streamed citation deltas can't be tested without
+    credentials, and the requirement allows streaming only where it is reliable. Answers
+    are returned whole.
+- **Alternatives considered:**
+  - Letting the model decide on weakly matched evidence: kept as the configurable
+    fallback, but unmeasured without Claude.
+  - Async endpoints with a connection pool: unnecessary for a single-user, CPU-bound
+    service, and the pgserver dev database is one process.
+- **Files affected:** `src/rag_papers/api/{__init__,app,models}.py`,
+  `src/rag_papers/generation/{orchestrator,llm}.py`, `scripts/evaluate_generation.py`,
+  `eval/generation/questions_v1.jsonl`,
+  `docs/experiments/{GENERATION_EVALUATION.md,generation_evaluation.json}`,
+  `tests/test_generation.py`, `CODE_UNDERSTANDING.md`, `Decisions.md`.
+- **Tests performed:** 18 generation tests (3 API, 1 abstention).
+  - The API tests cover health; ask in a conversation; history; stored citations; chunk
+    inspection matching citations; summary, compare, search with a year filter;
+    documents; and 10 error cases with problem JSON.
+  - **Real corpus, offline stand-in:**
+    - 73/73 shown citations passed the validator and the independent database re-check;
+    - the relevant paper was retrieved for 22/22 questions and cited for 21/22;
+    - 2/4 out-of-scope questions abstained deterministically;
+    - p50 151 ms end to end.
+  - **Production wiring smoke test (`create_app()` on the real database):** without
+    credentials, health is `degraded` and answers return `error` with evidence; in
+    offline mode answers carry block-precise citations.
+- **Outcome:** the backend pipeline is functional and tested structurally. Real-Claude
+  answer quality, citation behaviour and refusal rates remain unmeasured until
+  credentials are provided.

@@ -610,8 +610,10 @@ chunk dedupe and re-ranking.
 3. **Retrieval plan:** each call goes through `RetrievalPipeline.search`, and the results
    are merged.
 4. **Nothing retrieved:** `insufficient`, without calling the LLM.
-5. **`build_evidence`.** If every call was flagged `insufficient`, the prompt carries a
-   weak-evidence note.
+5. **`build_evidence`.** If every call was flagged `insufficient` and
+   `abstain_on_weak_retrieval` is on (the default), the answer is `insufficient`
+   (`weak_retrieval_abstained`), with the evidence but no LLM call. With it off, the
+   prompt carries a weak-evidence note.
 6. **Generation.**
    - No LLM, or an `LLMError`: status `error`, with the evidence still returned.
    - `refusal`: `refused`.
@@ -627,6 +629,57 @@ budget, k = 12 units, 6 history turns, at most 4,000 question characters.
 
 **Response models (`schema.py`, pydantic):** `AnswerOut` with claims, citations, evidence,
 the validation summary, warnings, the retrieval and generation summaries, and timings.
+
+### HTTP API (Phase 6): `src/rag_papers/api/`
+
+Run with `uvicorn rag_papers.api.app:app`. Choose the model with
+`RAG_LLM=anthropic|extractive|none`; the default is `anthropic`. OpenAPI is served at
+`/docs`.
+
+**Startup:** `build_services` connects to `DATABASE_URL`, warms up the retrieval pipeline
+(embedder and BM25 index), creates the LLM client, and builds one `ResearchAssistant`.
+`create_app(services)` lets tests inject services.
+
+**Endpoints:**
+
+| Endpoint | What it does |
+|---|---|
+| `GET /api/v1/health` | Database, active embedding set, BM25 size, LLM availability. `degraded` without credentials. |
+| `POST /api/v1/ask` | `AskIn`: question, task, paper ids, filters, optional conversation id |
+| `POST /api/v1/papers/{id}/summary` | Summarises one paper |
+| `POST /api/v1/compare` | Compares 2–6 papers |
+| `POST /api/v1/conversations` | Creates a conversation |
+| `GET /api/v1/conversations/{id}` | A conversation's history |
+| `POST /api/v1/conversations/{id}/messages` | Asks within a conversation |
+| `POST /api/v1/search` | Retrieval only: provenance, ranks and scores per stage, evidence units |
+| `GET /api/v1/chunks/{id}` | Citation preview: text, pages, block pages, version, paper metadata, source id |
+| `GET /api/v1/messages/{id}/citations` | Stored citations of an answer, verified and rejected |
+| `GET /api/v1/documents`, `GET /api/v1/documents/{id}` | Papers, files, versions and sections |
+
+**Shared behaviour:**
+- Every answer endpoint calls the same `ResearchAssistant.ask`.
+- Request models (`models.py`) reject unknown fields and bound lengths: questions are at
+  most 4,000 characters.
+- Errors are RFC 9457 problem JSON (`application/problem+json`) carrying a `code`:
+  - `InputError` → 422, or 404 for an unknown paper or conversation;
+  - validation errors → 422;
+  - anything unhandled → 500, without details.
+- One connection per process, with a lock serialising requests.
+- Logs record request id, method, path, status and milliseconds only.
+- There is no streaming (§10 SSE is deferred).
+
+**Generation evaluation (`scripts/evaluate_generation.py`):**
+- `run --llm extractive|anthropic` asks the 29 questions in
+  `eval/generation/questions_v1.jsonl`. `anthropic` requires credentials and
+  `--confirm-cost`.
+- Each shown citation is re-checked against the database independently of the
+  validator: the chunk exists; the quoted text is in it; the pages fall inside the
+  chunk's pages, and are block pages when precision is `block`; the paper and version in
+  the source id match the stored file.
+- It records status, abstention, claim-support counts, retrieved and cited relevant
+  papers, latency and tokens.
+- Output goes to `docs/experiments/generation_evaluation.json`; `report` renders
+  `GENERATION_EVALUATION.md`.
 
 ### Provenance audit: `scripts/audit_chunk_provenance.py`
 

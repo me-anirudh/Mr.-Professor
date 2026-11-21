@@ -259,7 +259,7 @@ _WORD = re.compile(r"[a-z0-9][a-z0-9\-]+")
 _STOP = frozenset(
     "the a an of and or to in on for with by from is are was were be what which how does "
     "do did this that these those it its as at about into than then their there they we "
-    "paper papers study studies".split()
+    "paper papers study studies summarise summarize summary".split()
 )
 
 
@@ -282,10 +282,8 @@ class ExtractiveLLM:
     ) -> LLMResponse:
         self.calls.append({"system": system, "messages": messages})
         content = messages[-1]["content"]
-        if isinstance(content, str):  # rewrite request: return the question unchanged
-            return LLMResponse(
-                [TextSegment(content.strip().splitlines()[-1])], "end_turn", self.name
-            )
+        if isinstance(content, str):  # a rewrite request: this stand-in cannot rewrite
+            raise LLMError("unavailable", "the extractive stand-in does not rewrite questions")
         results = [b for b in content if b.get("type") == "search_result"]
         question = (
             next((b["text"] for b in content if b.get("type") == "text"), "")
@@ -299,6 +297,8 @@ class ExtractiveLLM:
                 ov = len(q & _terms(blk["text"]))
                 if ov >= self.min_overlap:
                     scored.append((-ov, ri, bi, blk["text"], r))
+        if not q:  # no content terms (e.g. "Summarise this paper."): lead passages
+            scored = [(0, ri, 0, r["content"][0]["text"], r) for ri, r in enumerate(results)]
         scored.sort(key=lambda x: (x[0], x[1], x[2]))
         picked = scored[: self.max_citations]
         if not picked:
