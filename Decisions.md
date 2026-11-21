@@ -2225,3 +2225,27 @@ Entry template:
 - **Outcome:** the backend pipeline is functional and tested structurally. Real-Claude
   answer quality, citation behaviour and refusal rates remain unmeasured until
   credentials are provided.
+
+## 2026-11-21 — `docs: record phase 6 completion, generation results and phase 7 handoff`
+
+- **Context:** Phase 6 ends. Its documents had to record what was built, what was
+  verified, and what wasn't: there has been no live Claude run.
+- **Decision:**
+  - ARCHITECTURE gains §10.1 (generation as implemented), plus implementation notes in
+    §11 and §12. Roadmap rows M5 and M6 are marked built, with their caveats.
+  - PROJECT_STATE records the verified real-corpus figures, labelled as pipeline
+    measures and not answer quality, the limitations, and the Phase 7 handoff.
+  - The README gains generation and API commands.
+  - `.env.example` documents `RAG_LLM` and `RAG_LIVE_TESTS`.
+  - A live Claude test exists but runs only with credentials and `RAG_LIVE_TESTS=1`, so
+    an ordinary test run never spends money.
+- **Alternatives considered:** running the live evaluation automatically whenever a key
+  appears. Rejected, because it would spend money without explicit approval.
+- **Files affected:** `ARCHITECTURE.md`, `PROJECT_STATE.md`, `README.md`, `.env.example`,
+  `tests/test_generation.py`, `Decisions.md`.
+- **Tests performed:**
+  - The full suite: 214 passed, 1 skipped (live).
+  - ruff check and format are clean; the repo hygiene check is OK.
+- **Outcome:** the backend RAG generation and citation pipeline is complete and tested
+  structurally. Answer quality awaits the owner's credentials and approval of a billed
+  run.

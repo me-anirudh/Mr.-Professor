@@ -3,7 +3,7 @@
 Persistent project memory. Read this first when resuming work. It is updated
 at every major milestone and at the end of every phase.
 
-_Last updated: 2026-11-21, end of Phase 5._
+_Last updated: 2026-11-21, end of Phase 6._
 
 ## Objective
 
@@ -19,7 +19,9 @@ evaluated.
 - **Phase 3 (document ingestion pipeline, roadmap M1–M2): complete.**
 - **Phase 4 (embeddings, vector storage and indexing: roadmap M3 dense part): complete.**
 - **Phase 5 (advanced hybrid retrieval and reranking: roadmap M4): complete.**
-- **Next: Phase 6, grounded generation with citations (M5).** Not started.
+- **Phase 6 (grounded generation, citations, orchestration and API: M5 and part of M6):
+  complete, except a live Claude run.** There are no Anthropic credentials.
+- **Next: Phase 7, the frontend (M7).** Not started.
 
 ## Dataset: verified findings
 
@@ -326,6 +328,36 @@ Details: `docs/experiments/RETRIEVAL_EVALUATION.md`, ARCHITECTURE §8.3.
   (dense 28 ms, BM25 2 ms, context 5 ms). Warm-up, once per process, takes 7.9 s.
 - **Tests:** 196 pass (27 retrieval tests, including the real MiniLM cross-encoder).
 
+## Generation and API: verified results (Phase 6)
+
+Details: `docs/experiments/GENERATION_EVALUATION.md`, ARCHITECTURE §10.1, §11 and §12.
+
+- **Implemented:**
+  - context construction with stable evidence ids and block-level page provenance;
+  - the cached research system prompt;
+  - the Claude client: native citations, effort, refusal fallbacks, typed errors;
+  - parsing of the answer contract and claims;
+  - structural citation validation against the evidence and the database, and a lexical
+    support check per claim;
+  - 8 research tasks;
+  - conversations with guarded follow-up rewriting (migration 0007);
+  - the FastAPI app (12 routes);
+  - an offline extractive stand-in.
+- **Real corpus, with the offline stand-in (29 questions):**
+  - 73/73 shown citations passed the validator and an independent database re-check:
+    chunk, text, pages, source id and version;
+  - the relevant paper was retrieved for 22/22 questions with known relevant papers and
+    cited for 21/22;
+  - out-of-scope questions abstained deterministically 2/4, with in-scope questions
+    answered 23/25;
+  - p50 151 ms end to end, excluding any LLM.
+
+  These figures measure the pipeline, **not answer quality**.
+- **Production wiring on the real database without credentials:** health is `degraded`,
+  and answers return status `error` with the retrieved evidence.
+- **Tests:** 214 passed, 1 skipped (the billed live Claude test). 19 of them are
+  generation and API tests.
+
 ## Key decisions (details in Decisions.md and ARCHITECTURE.md §5)
 
 1. The dataset is read-only and outside the repo. Metadata has two layers
@@ -371,6 +403,11 @@ Details: `docs/experiments/RETRIEVAL_EVALUATION.md`, ARCHITECTURE §8.3.
   1. `feat(retrieval): add modular hybrid retrieval engine with filters, fusion, dedupe and context expansion`
   2. `feat(eval): evaluate retrieval configurations and set evidence-based retrieval defaults`
   3. `docs: record phase 5 completion, retrieval results and phase 6 handoff`
+- Phase 6 commits (oldest first):
+  1. `feat(generation): add evidence construction, grounded prompting, Claude client and citation validation`
+  2. `feat(generation): add research-task orchestration, conversations and answer storage`
+  3. `feat(api): add the research RAG HTTP API, generation evaluation and weak-evidence abstention`
+  4. `docs: record phase 6 completion, generation results and phase 7 handoff`
      (the commit that adds this version)
 - Always verify with `git status`.
 
@@ -452,6 +489,29 @@ Details: `docs/experiments/RETRIEVAL_EVALUATION.md`, ARCHITECTURE §8.3.
     they are deferred to Phase 6 or later.
   - Filters parsed from the question are conservative: an author or ID applies
     only when it matches the corpus. Years are parsed from fixed phrasings.
+- **Phase 6 limitations:**
+  - **No live Claude run.** Answer quality, citation precision, refusal rate on
+    attack-related papers, latency and cost are all unmeasured. Server-side fallbacks
+    (`fallbacks="default"`) are configured but unverified for this model; a rejected
+    request is retried once without them.
+  - **Claim support is lexical** (term overlap and numbers). It is not entailment: it
+    under-rates paraphrase and can't detect a reversed meaning that reuses the same
+    words. An LLM judge belongs to the evaluation phase.
+  - **Evidence-versus-inference and conflict markers depend on the model** following the
+    prompt. Unmarked, uncited sentences are flagged as `uncited`, but an unmarked
+    inference with a citation is checked only by the lexical score.
+  - **Page precision:** a passage gets its parser block's page only when the paragraph
+    matches a source block. Otherwise it gets the chunk's page range, labelled `chunk`.
+  - **Weak-evidence abstention** uses the Phase 5 heuristic, which flags only 2/4
+    out-of-scope dev questions. The others reach the model, which is told to abstain.
+  - **Follow-up detection is rule-based.** A dependent question without a pronoun or
+    reference cue isn't rewritten; the fallback rewrite simply prepends the previous
+    question.
+  - **The API has no SSE streaming, authentication or rate limiting,** and requests are
+    serialised (one connection and a lock). It is fine for one local user; it is not a
+    multi-user deployment.
+  - **The offline stand-in** quotes passages verbatim. It can't synthesise, compare or
+    reason over history; its outputs measure the plumbing only.
 - **Runner throughput:** a single huge paper is processed by one worker
   (no intra-document parallelism). On battery the full run took up to
   91 minutes.
@@ -463,7 +523,8 @@ cd C:/Users/aasth/RAG
 git status && git log --oneline | head -10      # clean tree; latest = phase 5 docs commit
 .venv/Scripts/python -m pip install -e ".[dev,profiling]"
 .venv/Scripts/python -m pip install -e ".[retrieval]"            # BM25 + query embedder
-.venv/Scripts/python -m pytest                   # expect 196 passed (pgserver-backed DB tests included)
+.venv/Scripts/python -m pip install -e ".[generation,api]"      # Claude SDK + FastAPI
+.venv/Scripts/python -m pytest                   # expect 214 passed, 1 skipped (live Claude test)
 # .env: DATASET_DIR=..., DATABASE_URL=pgserver:./data/pgdb (dev DB, git-ignored)
 HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.ingest run   # 212 unchanged in seconds
 .venv/Scripts/python scripts/audit_chunk_provenance.py           # expect "all checks passed"
@@ -472,6 +533,9 @@ HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.index embed  # 0 candidates 
 .venv/Scripts/python -m rag_papers.index verify                  # expect OK; add --recall to measure
 HF_HUB_OFFLINE=1 .venv/Scripts/python -m rag_papers.retrieval search "how does GCG work?" --explain
 HF_HUB_OFFLINE=1 .venv/Scripts/python scripts/evaluate_retrieval.py run --sets dev --configs hybrid_keep_appendix_cap2
+.venv/Scripts/python -m rag_papers.db.migrate                    # applies 0007 if missing
+HF_HUB_OFFLINE=1 .venv/Scripts/python scripts/evaluate_generation.py run --llm extractive
+HF_HUB_OFFLINE=1 RAG_LLM=extractive .venv/Scripts/uvicorn rag_papers.api.app:app   # /docs
 ```
 
 If `data/pgdb` is missing, the same `run` command rebuilds it from the PDFs
@@ -482,53 +546,55 @@ Read, in order: `PROJECT_STATE.md` → `ARCHITECTURE.md` (§6–§8, §16, §18)
 `docs/ingestion/INGESTION_REPORT.md` → `docs/experiments/CHUNKING_EXPERIMENT.md`
 → `Decisions.md` → `CODE_UNDERSTANDING.md`.
 
-## Next phase: Phase 6 (grounded generation with citations: M5)
+## Next phase: Phase 7 (frontend: M7)
 
-**Blocker:** Anthropic credentials. Set `ANTHROPIC_API_KEY` in `.env` or create an
-`ant auth login` profile; never commit it. Default model: `claude-opus-5-5`
-(ARCHITECTURE §5.8).
+**Before or alongside Phase 7 (owner):**
+1. Provide Anthropic credentials: `ANTHROPIC_API_KEY` in `.env` or an `ant auth login`
+   profile.
+2. Approve a billed run, about 29 requests. At the §5.8 estimate of about $0.05 per
+   answer, that is roughly $1.50: an estimate, not a measurement.
+   - `RAG_LIVE_TESTS=1 .venv/Scripts/python -m pytest -k live`
+   - `scripts/evaluate_generation.py run --llm anthropic --confirm-cost`
 
-**Retrieval API Phase 6 calls:**
+   This measures real citation behaviour, refusal rate, latency and token cost before
+   the UI is built on it.
 
-```python
-from rag_papers.retrieval.pipeline import RetrievalPipeline
-from rag_papers.retrieval.types import Filters
+**Backend contract the frontend uses** (OpenAPI at `/docs`; start with
+`uvicorn rag_papers.api.app:app`, `RAG_LLM=extractive` for offline development):
+- **Asking:** `POST /api/v1/conversations` → `{id}`, then
+  `POST /api/v1/conversations/{id}/messages` with `{question, task?, paper_ids?, filters?}`.
+  The response is `AnswerOut` (`src/rag_papers/generation/schema.py`):
+  - `status`: answered, partial, insufficient, refused or error. Show `warnings` for
+    `error` and `refused`.
+  - `answer` is light Markdown, to be rendered without raw HTML.
+  - `claims[]`: `{text, kind, citation_ids, support}`. Render `inference`,
+    `inferred_gap` and `conflict` differently from evidence; flag `uncited` and
+    `unsupported`.
+  - `citations[]`: `{citation_id, title, authors, year, version, section, page_start,
+    page_end, page_precision, chunk_ids, cited_text, links.arxiv}`. These are the
+    clickable references; show "page range of the chunk" when `page_precision` is
+    `chunk`.
+  - `evidence[]`: every passage that was sent, for a "sources" panel.
+- **Conversation history:** `GET /api/v1/conversations/{id}` returns the messages with
+  stored `answer` JSON.
+- **Citation preview:** `GET /api/v1/chunks/{chunk_id}` returns text, pages,
+  `block_pages`, version and paper metadata.
+- **Library:** `GET /api/v1/documents?q=&year=&category=` and
+  `GET /api/v1/documents/{arxiv_id}` (files, versions, sections).
+- **Debug and search view:** `POST /api/v1/search`.
+- **Errors:** `application/problem+json` with `code` (`empty_question`,
+  `question_too_long`, `unknown_paper`, `unknown_conversation`,
+  `invalid_task_arguments`, `validation_error`, `internal`).
 
-pipe = RetrievalPipeline(conn, cache_root=settings.data_dir / "retrieval" / "bm25")
-pipe.warm_up()                                  # once per process (~8 s)
-res = pipe.search(question, Filters(...))       # defaults: k=10, hybrid RRF, cap 2
-```
+**Phase 7 to-do (ARCHITECTURE §13, §18 M7):**
+- The React + TypeScript + Vite single-page app (Ask, Library, Paper).
+- A citation popover from `/chunks/{id}`, and a PDF page viewer. That needs the
+  `GET /api/v1/documents/{id}/pdf` route, which is not built yet: it should stream the
+  read-only file of the active version.
+- SSE streaming, if wanted: add it to the message endpoint and verify citation deltas
+  with live credentials first.
+- CORS for the dev server; authentication and rate limiting if the app will be exposed
+  beyond localhost.
 
-- **`res.candidates`** are ordered by `final_rank`. Each candidate carries:
-  - `provenance()`: arxiv_id, title, file_sha256, section path and type, pages,
-    chunk_id, chunk_type;
-  - `year`, `authors`;
-  - `text`: the matched child chunk;
-  - `context`: `{strategy, chunk_ids, text, tokens, pages, shared_with}`, the evidence
-    to send to the LLM; `shared_with` marks overlapping contexts to merge;
-  - `ranks` / `scores` per stage.
-- **`res.insufficient`:** the abstention signal for the answer policy (§10). Still
-  answer "not found in the corpus" when the passages don't support the question.
-- **`res.query.text`** is the original question. `res.query.notes` lists the filters
-  parsed from it, to show the user.
-- The file version for a citation is
-  `document_files.ingested_version WHERE sha256 = file_sha256` (NULL if the PDF has no stamp;
-  `documents.registry_latest_version` is the fallback).
-
-**M5 to-do (ARCHITECTURE §10, §18):**
-- A Claude client: streaming, prompt caching for the system prompt, refusal handling,
-  model fallbacks.
-- One `search_result` block per context unit:
-  - `source = arxiv:<id>v<version>#chunk=<chunk_id>`;
-  - `title = <title> — <section> (p. a–b)`;
-  - content split into paragraph text blocks;
-  - merge results whose context is in `shared_with`.
-- A deterministic citation verifier (block → chunk, exact `cited_text`,
-  `uncited_claims`) and an abstention path.
-- Prompt-injection tests: paper text is data, never instructions.
-- An answer evaluation over the dev set: citation precision, support (LLM judge) and
-  abstention on the out-of-scope questions.
-- LLM-dependent query features (follow-up rewriting; multi-query or HyDE only if the
-  evaluation shows recall gaps) belong here or in M6.
-
-**Not done in Phase 5 (by design):** answer generation, API, UI.
+**Not done in Phase 6 (by design):** the frontend and the optimisation or benchmark
+phase.

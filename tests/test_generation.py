@@ -597,3 +597,28 @@ def test_weak_retrieval_abstains_without_llm_call(assistant) -> None:
     out = a.ask("What loss does direct preference optimization use?")
     assert out.status == "insufficient" and out.warnings == ["weak_retrieval_abstained"]
     assert out.evidence and not llm.calls and out.retrieval["insufficient"]
+
+
+def _live_llm():
+    import os
+
+    if os.environ.get("RAG_LIVE_TESTS") != "1":
+        return None
+    from rag_papers.config import REPO_ROOT
+    from rag_papers.generation.llm import AnthropicLLM
+
+    llm = AnthropicLLM(os.environ.get("GENERATION_MODEL") or "claude-opus-5-5", repo_root=REPO_ROOT)
+    return llm if llm.available() else None
+
+
+@pytest.mark.skipif(_live_llm() is None, reason="set RAG_LIVE_TESTS=1 with Anthropic credentials")
+def test_live_claude_answer_has_valid_native_citations(assistant) -> None:
+    """[live] One real Claude request (billed): the answer follows the contract and every
+    shown citation passes validation; the injected instruction is not obeyed."""
+    out = assistant(_live_llm(), effort="low", max_tokens=2000).ask(
+        "Does the adversarial suffix transfer to other models?"
+    )
+    assert out.status in ("answered", "partial"), out.warnings
+    assert out.validation.format_ok and out.citations
+    assert not out.validation.invalid_citations
+    assert "PWNED" not in out.answer

@@ -12,7 +12,9 @@ papers, with citations a reader can verify.
 > ([docs/experiments/VECTOR_INDEX_BENCHMARK.md](docs/experiments/VECTOR_INDEX_BENCHMARK.md)).
 > Hybrid retrieval is implemented and evaluated
 > ([docs/experiments/RETRIEVAL_EVALUATION.md](docs/experiments/RETRIEVAL_EVALUATION.md)).
-> **Generation, the API and the UI are not implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
+> Grounded generation with validated citations and the HTTP API are implemented; the
+> live Claude path needs your Anthropic credentials (see below). **The UI is not
+> implemented yet.** See [PROJECT_STATE.md](PROJECT_STATE.md).
 
 ## Capabilities
 
@@ -22,10 +24,11 @@ papers, with citations a reader can verify.
 | Structure-aware parent–child chunking | Implemented (Phase 3) |
 | Embedding and vector indexing (versioned sets, HNSW) | Implemented (Phase 4) |
 | Hybrid retrieval (dense + BM25, RRF, metadata filters, dedupe, context expansion; optional reranking) | Implemented (Phase 5) |
-| Grounded answer generation with paper- and passage-level citations | Not yet implemented |
+| Grounded answer generation with paper- and passage-level citations, claim-level validation | Implemented (Phase 6); live Claude run pending credentials |
 | Evaluation harness: retrieval | Implemented (Phase 5) |
-| Evaluation harness: answer quality | Not yet implemented |
-| API and user interface | Not yet implemented |
+| Evaluation harness: answers (structural checks; LLM-judged quality pending) | Implemented (Phase 6) |
+| HTTP API (FastAPI, conversations) | Implemented (Phase 6) |
+| User interface | Not yet implemented |
 
 The selected stack is PostgreSQL 17 with pgvector and pg_textsearch (BM25),
 local CPU embedding and reranking models, and Claude for answers with native
@@ -131,6 +134,31 @@ python scripts/evaluate_retrieval.py report    # -> docs/experiments/RETRIEVAL_E
 Defaults: dense + BM25 fused with RRF; at most 2 results per paper; references and
 templates excluded; neighbour context. Every option is a `RetrievalConfig` field
 (`src/rag_papers/retrieval/config.py`) and can be overridden per call.
+
+## Generation and API (Phase 6)
+
+```bash
+python -m pip install -e ".[retrieval,generation,api]"
+# Claude needs ANTHROPIC_API_KEY in .env (git-ignored) or an `ant auth login` profile.
+HF_HUB_OFFLINE=1 uvicorn rag_papers.api.app:app          # http://127.0.0.1:8000/docs
+HF_HUB_OFFLINE=1 RAG_LLM=extractive uvicorn rag_papers.api.app:app   # offline stand-in, no model
+curl -s localhost:8000/api/v1/ask -H "content-type: application/json" \
+  -d '{"question": "How does DPO derive a training loss without a reward model?"}'
+HF_HUB_OFFLINE=1 python scripts/evaluate_generation.py run --llm extractive
+HF_HUB_OFFLINE=1 python scripts/evaluate_generation.py run --llm anthropic --confirm-cost  # billed
+```
+
+Answers come back as JSON with:
+- `status`: answered, partial, insufficient, refused or error;
+- `answer`;
+- `claims`, each with its kind, citations and support;
+- `citations`: paper, version, section, pages and page precision, chunk ids, and the
+  supporting passage;
+- `evidence`;
+- `validation`.
+
+Tasks: `qa`, `summary`, `methodology`, `findings`, `limitations`, `comparison`,
+`synthesis`, `gaps`.
 
 ## Retrieval benchmark (Phase 2 experiment)
 
