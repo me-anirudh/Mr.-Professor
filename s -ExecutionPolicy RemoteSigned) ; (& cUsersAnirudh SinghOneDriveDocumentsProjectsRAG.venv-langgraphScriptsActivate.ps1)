@@ -1,0 +1,164 @@
+[33mcommit 5868004b00cadf54c0ef18dbc3cedfbbe8ad93a1[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Mon Nov 30 16:33:43 2026 +0530
+
+    init
+
+[33mcommit d36ae790d226d6621c66e008199a6a23bebd0797[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Sat Nov 21 16:19:00 2026 +0530
+
+    docs: record phase 6 completion, generation results and phase 7 handoff
+    
+    ARCHITECTURE gains section 10.1 and implementation notes for conversations
+    and the API; PROJECT_STATE records the verified real-corpus pipeline results
+    (not answer quality), Phase 6 limitations and the exact frontend contract;
+    README documents the generation and API commands. Adds a live Claude test
+    that runs only with credentials and RAG_LIVE_TESTS=1.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 736df72c0d482639e0a7db6f247c5addff9c7264[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Sat Nov 21 16:11:15 2026 +0530
+
+    feat(api): add the research RAG HTTP API, generation evaluation and weak-evidence abstention
+    
+    FastAPI app under /api/v1 (health, ask, summary, compare, conversations,
+    search, chunk and citation inspection, documents) over one shared
+    ResearchAssistant, with strict request models and RFC 9457 errors.
+    Weakly matched retrievals now abstain without an LLM call (Phase 5
+    calibration: 0/86 in-scope flagged). Adds a 29-question real-corpus
+    generation evaluation with an independent database re-check of every
+    citation (offline stand-in: 73/73 valid, relevant paper cited 21/22).
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit b6bf0451cf7013a2ef43f7bed6c259b45788ab6b[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Sat Nov 21 16:01:57 2026 +0530
+
+    feat(generation): add research-task orchestration, conversations and answer storage
+    
+    ResearchAssistant.ask runs every capability (qa, summary, methodology,
+    findings, limitations, comparison, synthesis, gaps) through one flow:
+    input validation, follow-up rewriting only for dependent questions, per-task
+    retrieval plans merged round-robin, evidence construction, generation,
+    citation validation and persistence. Abstains without an LLM call when
+    nothing is retrieved, downgrades answers without valid citations, and
+    returns evidence with status error on provider failures. Migration 0007
+    stores the structured answer, task and standalone question per turn.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit c13ab32d6e6feab887de6adc348b75dcd1d8383e[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Sat Nov 21 15:58:07 2026 +0530
+
+    feat(generation): add evidence construction, grounded prompting, Claude client and citation validation
+    
+    Evidence units carry stable reference ids (E1..) and source ids
+    (arxiv:<id>v<version>#chunk=<id>), citable passages with parser-block page
+    provenance, and resolved paper metadata. They are sent to Claude as
+    search_result blocks with native citations; the answer follows a parsed line
+    contract (status, inference/conflict/gap markers, uncertainty). Every citation
+    is checked against the evidence sent and the database, and each claim gets a
+    lexical support score with number checks. Includes an offline extractive
+    stand-in so the pipeline runs and is tested without credentials.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 7408098f00ec4ba8f107c2e43643d6b25bdaee27[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Sat Nov 21 06:42:26 2026 +0530
+
+    docs: record phase 5 completion, retrieval results and phase 6 handoff
+    
+    ARCHITECTURE gains section 8.3 (retrieval as implemented) and measured
+    technique statuses in section 9; PROJECT_STATE records the verified results,
+    limitations and the exact Phase 6 interface; README documents the search CLI
+    and evaluation commands. Adds a `retrieval` runtime extra.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 95dcadd143f62799c8aecc89b05d4fb0722f95d6[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Sat Nov 21 06:37:24 2026 +0530
+
+    feat(eval): evaluate retrieval configurations and set evidence-based retrieval defaults
+    
+    Add a 90-question dev set (12 categories, evidence-based relevance), an
+    evaluation harness that also reproduces the Phase 2 silver set, and the
+    measured results for 22 configurations (docs/experiments/RETRIEVAL_EVALUATION.md).
+    
+    Adopted defaults: hybrid dense + BM25 with RRF k=60 (dev MRR@10 0.951 vs
+    0.918 dense / 0.921 BM25), stemming and title in BM25, appendices kept
+    (references/templates excluded), per-paper cap 2 (dev recall@10 0.759 ->
+    0.869), no reranking (both cross-encoders lowered MRR and missed the latency
+    budget), acronym expansion and decomposition off, insufficient-evidence flag
+    at dense < 0.62 and lexical coverage < 0.8. Full-pipeline p50 39 ms.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 185b0c2052ba348eaad1871d387d0917b240be65[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Fri Nov 20 19:36:51 2026 +0530
+
+    feat(retrieval): add modular hybrid retrieval engine with filters, fusion, dedupe and context expansion
+    
+    rag_papers.retrieval implements the Phase 2 query path as independently
+    callable stages: rule-based query processing (explicit filter parsing
+    applied only when it matches the corpus, intent, optional acronym
+    expansion and comparison decomposition), metadata filters compiled to
+    allowed files + a chunk predicate shared by all retrievers, pgvector
+    dense search (exact for selective filters, HNSW ef_search 200 with exact
+    fallback when post-filtering loses rows), BM25 over a research-aware
+    tokenizer with a fingerprinted on-disk cache, PostgreSQL FTS for
+    comparison, rank-based RRF (and normalised fusion for evaluation),
+    identical-text dedupe, optional reranking, and same-section context
+    expansion. Results carry full provenance plus per-stage ranks and raw
+    scores; a CLI prints the trace.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 61859646a05a87df05eaed531a11fc38f0617aae[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Thu Nov 19 02:51:21 2026 +0530
+
+    docs: record phase 4 completion, verified index statistics and phase 5 handoff
+    
+    PROJECT_STATE gains verified embedding/index statistics (28,000/28,000
+    chunks embedded, 0 failed; idempotent re-run; resume and cache-restore
+    measured on the corpus), limitations and the Phase 5 handoff;
+    ARCHITECTURE gains §5.6.1 (implemented design and deviations) and marks
+    M3's dense part done; README documents the index CLI.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit f94c476844b918e4dad78213f83bd45b45de57b1[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Thu Nov 19 02:46:20 2026 +0530
+
+    perf(index): measure the vector index and choose ef_search from real queries
+    
+    Benchmark on the stored corpus: HNSW (m=16, ef_construction=64) builds in
+    7 s; on real questions recall@10 is 0.94 at ef_search 40, 0.995 at 100 and
+    1.0 at 200, all under 8 ms vs 63 ms exact. ef_search=200 is recorded as
+    the query setting (also keeps k rows under pgvector 0.6 post-filtering).
+    Also measures embedding throughput, insert rate, memory, sizes, and the
+    per-paper search path via the indexed file_sha256 column.
+    
+    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+
+[33mcommit 595de9c963cdd811efef651714e463ed72dce161[m
+Author: Aasthik <aasthik.rao2020@gmail.com>
+Date:   Thu Nov 19 02:40:51 2026 +0530
+
+    fix(index): make a no-op embedding run succeed with the real tokenizer
+    
+    The Hugging Face tokenizer raises IndexError on an empty batch, so the
+    first real idempotency re-run was recorded as failed (nothing changed).
+    The test fake returned [] and hid it; it now behaves like the real
+    tokenizer, and the idempotency test checks the run status.
+    
+    Co-Authored-By: Claud
