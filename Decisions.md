@@ -1,4 +1,4 @@
-# Engineering Decision Log
+# Engineering Decision Logs
 
 Chronological record of engineering decisions. **Every meaningful commit has
 one entry**, added in the same commit it describes. Commits are identified by
@@ -2249,3 +2249,25 @@ Entry template:
 - **Outcome:** the backend RAG generation and citation pipeline is complete and tested
   structurally. Answer quality awaits the owner's credentials and approval of a billed
   run.
+
+
+## 2026-11-29 - LangGraph orchestration and Mr Proffessor rename
+
+- **Context:** the user requested replacing question-answering orchestration with
+  LangGraph and naming the project "Mr Proffessor".
+- **Decision:** replace the sequential `ask` implementation with a typed `StateGraph`.
+  Retain hybrid retrieval, prompts, the Anthropic client, citation validation, conversation
+  persistence, API response contracts and existing error/abstention behavior.
+- **Routing:** explicit conditional edges handle no evidence, weak retrieval and generation
+  failures. A shared finish node records timings and persists the turn once per invocation.
+- **Scope:** graph checkpointing, automatic retries and replay are not enabled. This
+  supersedes the earlier choice of framework-free question-answering orchestration.
+- **Naming:** distribution `mr-proffessor`, API title "Mr Proffessor API"; keep `rag_papers`
+  imports and existing database/deployment identifiers to preserve working commands and data.
+- **Validation:** 16 graph/API tests passed, covering real graph execution, native citation
+  validation, follow-up rewriting, summary plans, early exits, state isolation and saving
+  each turn once per invocation. Full suite: 154 passed, 3 environment-dependent failures
+  (dataset path, tokenizer and OCR), 6 skipped (including PostgreSQL integration modules
+  without `pgserver`). Ruff, changed-file formatting, diff and repository hygiene checks passed.
+- **Environment:** used a separate ignored `.venv-langgraph` with Python 3.11 and LangGraph
+  1.2.24 because the existing `.venv` points to an unavailable Python installation.

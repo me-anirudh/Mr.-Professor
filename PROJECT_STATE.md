@@ -1,9 +1,23 @@
-# Project State
+# Mr Proffessor - Project State
 
 Persistent project memory. Read this first when resuming work. It is updated
 at every major milestone and at the end of every phase.
 
-_Last updated: 2026-11-21, end of Phase 6._
+_Last updated: 2026-11-29, LangGraph orchestration and project rename._
+
+## Current implementation update (2026-11-29)
+
+The project is named **Mr Proffessor** (distribution `mr-proffessor`; Python package
+`rag_papers`). Question answering now runs through LangGraph nodes with conditional
+early exits and one shared finish node. Conversation storage remains in PostgreSQL;
+graph checkpointing and replay are not enabled.
+
+Verification in `.venv-langgraph` (Python 3.11, LangGraph 1.2.24): all 16 new graph/API
+tests passed. The full suite reported 154 passed, 3 failed and 6 skipped. The failures
+are environment-dependent: the `.env` dataset path is missing, the embedding tokenizer
+is unavailable, and OCR is unavailable. PostgreSQL integration modules skipped because
+`pgserver` is not installed. Ruff, formatting of changed Python files, and repository
+hygiene checks passed. The original `.venv` points to a missing Python installation.
 
 ## Objective
 
@@ -103,7 +117,7 @@ Sample: 8 papers, first ≤40 pages each.
 | Layer | Selected | Evidence |
 |-------|----------|----------|
 | Backend / API | Python 3.11, FastAPI (M6) | Single-language stack; async SSE |
-| Orchestration | Custom typed pipeline; no LangChain or LlamaIndex | Custom quality gates and citations; per-stage traces |
+| Orchestration | LangGraph StateGraph with typed per-request state | Existing retrieval, quality gates, citations and per-stage traces |
 | Parsing | PyMuPDF `dict` blocks, a per-page quality gate with pypdf / plain-text fallback, `find_tables` on caption pages, selective RapidOCR on image-only pages (Phase 3) | Phase 1, Phase 3 run |
 | Database | PostgreSQL 17 + pgvector 0.8.7 (HNSW, cosine) | Mandated; one transactional store |
 | Lexical | pg_textsearch 1.5.1 BM25 (built-in FTS fallback) | Strongest silver retriever (mean MRR@10 0.939) |

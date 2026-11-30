@@ -8,7 +8,7 @@
 
 ## Contents
 
-1. Context, goals and constraints
+1. Context, goalkikis and constraints
 2. Dataset-derived requirements (DR-1 … DR-14)
 3. System overview and data flow
 4. Technology stack (summary)
@@ -195,22 +195,22 @@ limitations · how it is tested · replacement triggers.
 - **Replace if:** concurrency needs exceed a single process (unlikely for a personal
   research tool).
 
-### 5.2 RAG orchestration — custom typed pipeline (no framework)
+### 5.2 RAG orchestration - LangGraph
 
-- **Purpose:** compose retrieval and generation stages with full per-stage observability.
-- **Why:** the requirements are specific — per-page quality gates (DR-2), version-aware
-  citations (DR-10), Claude `search_result` citation blocks (§10), retrieval traces per
-  stage. Each stage is a small function behind a `Protocol` (§16); the complete query path
-  is ~6 calls and is readable top to bottom.
-- **Alternatives:** LangChain (broad but deep abstraction layers, frequent API churn, prompts
-  hidden in library code); LlamaIndex (strong ingestion abstractions, but its node/parser
-  model would have to be bypassed for the custom quality gates and section model anyway);
-  Haystack (pipeline graphs are clear, but adds a dependency for what is a linear pipeline).
-- **Trade-offs:** we write the glue (~hundreds of lines) and own its tests; no plug-in
-  ecosystem.
-- **Tested by:** unit tests per stage with fakes; integration test over a 3-paper fixture DB.
-- **Replace if:** the pipeline becomes agentic (multi-hop tool use) — then the Claude API
-  tool runner, not a RAG framework, is the next step.
+- **Purpose:** compose retrieval and generation stages with explicit state and routing.
+- **Implementation (2026-11-29):** `ResearchAssistant.ask` invokes a compiled LangGraph
+  `StateGraph` with typed, per-request `AnswerState`. Nodes validate input, rewrite a
+  follow-up, retrieve, build evidence, generate, validate citations, and finish the turn.
+- **Conditional edges:** no evidence, weak retrieval (when abstention is enabled),
+  unavailable LLMs and provider errors route to the shared finish node. Refusals and
+  invalid citations retain the existing response statuses and warnings.
+- **Preserved components:** the hybrid retrieval pipeline, evidence budgeting, native
+  Claude citation blocks, validation, stage timings, API contract and conversation store.
+- **Persistence:** conversation turns remain in the existing PostgreSQL tables. No graph
+  checkpointer or automatic replay is configured; finish writes a turn once per invocation.
+- **Trade-offs:** adds the `langgraph` generation dependency and graph runtime overhead.
+  The previous custom orchestration decision is superseded at the user's request.
+- **Reference:** [LangGraph Graph API](https://docs.langchain.com/oss/python/langgraph/graph-api).
 
 ### 5.3 Document processing — PyMuPDF text + pypdf fallback + PyMuPDF tables
 

@@ -1,4 +1,4 @@
-# Code Understanding
+# Mr Proffessor - Code Understanding
 
 Permanent technical explanation of this codebase. It documents **only what
 exists**. Anything not built yet is marked **Not yet implemented**. Update it
@@ -603,6 +603,14 @@ chunk dedupe and re-ranking.
 - Generation receives the last 6 turns as plain text, and the original question.
 
 **Orchestrator (`orchestrator.ResearchAssistant.ask`):**
+
+`ask` invokes a compiled LangGraph `StateGraph`, built once per assistant. `AnswerState`
+contains per-request inputs, intermediate evidence, response, and timings. The nodes are
+`validate_input -> rewrite -> retrieve -> build_evidence -> generate -> validate_answer -> finish`.
+Conditional edges after retrieval, evidence construction and generation send early
+responses directly to `finish`. Database connections and the LLM remain on the assistant;
+conversation storage still uses `ConversationStore`, with no graph checkpointer.
+
 1. **Validate the input.** `InputError(code)` covers `empty_question`,
    `question_too_long`, `unknown_task`, `unknown_paper`, `unknown_conversation` and
    `invalid_task_arguments`.

@@ -10,6 +10,6 @@ Modules (one stage each, independently testable):
   lexical support heuristic per claim;
 - `tasks`: retrieval plans for the research capabilities;
 - `conversation`: server-side conversation storage and follow-up rewriting;
-- `orchestrator`: the end-to-end flow;
+- `orchestrator`: the end-to-end LangGraph workflow;
 - `schema`: the response models returned by the API.
 """

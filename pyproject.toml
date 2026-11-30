@@ -3,9 +3,9 @@ requires = ["setuptools>=69", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "rag-papers"
+name = "mr-proffessor"
 version = "0.0.1"
-description = "Retrieval-augmented question answering over a corpus of AI-safety research papers."
+description = "Mr Proffessor: citation-grounded research question answering with LangGraph."
 readme = "README.md"
 requires-python = ">=3.11,<3.13"
 # Core runtime dependencies. RAG-stack libraries are added only once chosen
@@ -53,6 +53,7 @@ retrieval = [
 # Phase 6 generation (Claude via the official SDK) and the HTTP API.
 generation = [
     "anthropic>=2.12",
+    "langgraph>=1.0,<2",
 ]
 api = [
     "fastapi>=0.115",

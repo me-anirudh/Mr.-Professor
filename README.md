@@ -1,8 +1,11 @@
-# Research-Paper RAG
+# Mr Proffessor
 
 A retrieval-augmented question-answering system over a corpus of about **212
 AI-safety research papers**. The goal is precise answers grounded in the
-papers, with citations a reader can verify.
+papers, with citations a reader can verify. Question answering is orchestrated with
+LangGraph, using the existing hybrid retrieval and citation validation stages.
+
+The Python import package remains `rag_papers`; the distribution name is `mr-proffessor`.
 
 > **Status: Phase 4 (embeddings and vector storage) is complete.** All 212 papers are
 > extracted, structured, chunked and stored with block-level provenance
@@ -136,6 +139,11 @@ templates excluded; neighbour context. Every option is a `RetrievalConfig` field
 (`src/rag_papers/retrieval/config.py`) and can be overridden per call.
 
 ## Generation and API (Phase 6)
+
+`ResearchAssistant.ask` runs a LangGraph workflow: input validation, follow-up rewrite,
+retrieval, evidence construction, generation, citation validation, and turn storage.
+Conditional edges handle abstention and provider errors. Conversation history uses the
+existing PostgreSQL store; graph checkpointing is not configured.
 
 ```bash
 python -m pip install -e ".[retrieval,generation,api]"

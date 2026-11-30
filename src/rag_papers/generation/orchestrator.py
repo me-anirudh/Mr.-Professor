@@ -1,4 +1,4 @@
-"""End-to-end research question answering.
+"""LangGraph orchestration for Mr Proffessor's research question answering.
 
 `ResearchAssistant.ask(question, task=..., paper_ids=..., filters=..., conversation_id=...)`:
 1. validate the input (non-empty, length bound, known task and papers);
@@ -23,16 +23,19 @@ import hashlib
 import logging
 import time
 from dataclasses import dataclass
+from typing import TypedDict
+
+from langgraph.graph import END, START, StateGraph
 
 from rag_papers.generation import prompts
 from rag_papers.generation.answer import parse_answer
 from rag_papers.generation.conversation import ConversationStore, rewrite
 from rag_papers.generation.evidence import Evidence, build_evidence
-from rag_papers.generation.llm import LLMClient, LLMError
+from rag_papers.generation.llm import LLMClient, LLMError, LLMResponse
 from rag_papers.generation.schema import AnswerOut, EvidenceOut, PassageOut
 from rag_papers.generation.tasks import TaskError, merge, plan
 from rag_papers.generation.validate import validate
-from rag_papers.retrieval.types import Filters
+from rag_papers.retrieval.types import Candidate, Filters
 
 log = logging.getLogger("rag_papers.generation")
 
@@ -82,6 +85,33 @@ def evidence_out(e: Evidence) -> EvidenceOut:
     )
 
 
+class AnswerState(TypedDict, total=False):
+    """Per-request state. Connections and clients stay on the assistant.
+
+    Conversation history is persisted by ConversationStore. No graph checkpointer
+    or automatic replay is configured.
+    """
+
+    question: str
+    task: str
+    paper_ids: tuple[str, ...]
+    filters: Filters | None
+    conversation_id: str | None
+    asked: bool
+    history: list[tuple[str, str]]
+    standalone: str
+    rewrite: dict
+    merged: list[Candidate]
+    base: dict
+    generation: dict
+    evidence: list[Evidence]
+    evidence_out: list[EvidenceOut]
+    response: LLMResponse
+    out: AnswerOut
+    timings: dict[str, float]
+    started: float
+
+
 class ResearchAssistant:
     def __init__(
         self,
@@ -96,6 +126,57 @@ class ResearchAssistant:
         self.llm = llm
         self.cfg = cfg or GenerationConfig()
         self.store = store or ConversationStore(conn)
+        self.graph = self._build_graph()
+
+    def _build_graph(self):
+        graph = StateGraph(AnswerState)
+        for name, node in (
+            ("validate_input", self._validate_input),
+            ("rewrite", self._rewrite),
+            ("retrieve", self._retrieve),
+            ("build_evidence", self._build_evidence),
+            ("generate", self._generate),
+            ("validate_answer", self._validate_answer),
+            ("finish", self._finish_node),
+        ):
+            graph.add_node(name, node)
+        graph.add_edge(START, "validate_input")
+        graph.add_edge("validate_input", "rewrite")
+        graph.add_edge("rewrite", "retrieve")
+        graph.add_conditional_edges(
+            "retrieve",
+            self._after_retrieval,
+            {"finish": "finish", "build_evidence": "build_evidence"},
+        )
+        graph.add_conditional_edges(
+            "build_evidence",
+            self._after_evidence,
+            {"finish": "finish", "generate": "generate"},
+        )
+        graph.add_conditional_edges(
+            "generate",
+            self._after_generation,
+            {"finish": "finish", "validate_answer": "validate_answer"},
+        )
+        graph.add_edge("validate_answer", "finish")
+        graph.add_edge("finish", END)
+        return graph.compile(name="Mr Proffessor")
+
+    @staticmethod
+    def _after_retrieval(state: AnswerState) -> str:
+        return "finish" if "out" in state else "build_evidence"
+
+    @staticmethod
+    def _after_evidence(state: AnswerState) -> str:
+        return "finish" if "out" in state else "generate"
+
+    @staticmethod
+    def _after_generation(state: AnswerState) -> str:
+        return "finish" if "out" in state else "validate_answer"
+
+    @staticmethod
+    def _timing(state: AnswerState, name: str, since: float) -> dict[str, float]:
+        return {**state["timings"], name: round((time.perf_counter() - since) * 1000, 1)}
 
     # -- input -------------------------------------------------------------------------
     def _check(self, question, task, paper_ids, conversation_id) -> str:
@@ -142,32 +223,48 @@ class ResearchAssistant:
         filters: Filters | None = None,
         conversation_id: str | None = None,
     ) -> AnswerOut:
-        t0 = time.perf_counter()
-        timings: dict[str, float] = {}
-
-        def lap(name: str, since: float) -> float:
-            now = time.perf_counter()
-            timings[name] = round((now - since) * 1000, 1)
-            return now
-
-        paper_ids = tuple(dict.fromkeys(paper_ids))
-        q = self._check(question, task, paper_ids, conversation_id)
-        asked = bool(q)
-        if not asked:  # summary without a question: aspect queries only
-            q = "Summarise this paper."
-        history = (
-            self.store.history(conversation_id, self.cfg.history_turns) if conversation_id else []
+        result = self.graph.invoke(
+            {
+                "question": question,
+                "task": task,
+                "paper_ids": tuple(dict.fromkeys(paper_ids)),
+                "filters": filters,
+                "conversation_id": conversation_id,
+                "timings": {},
+                "started": time.perf_counter(),
+            }
         )
-        previous = self.store.last_user_question(conversation_id) if conversation_id else None
-        standalone, rw = rewrite(q, history, self.llm, previous)
-        t = lap("rewrite", t0)
+        return result["out"]
+
+    def _validate_input(self, state: AnswerState) -> dict:
+        q = self._check(
+            state["question"], state["task"], state["paper_ids"], state["conversation_id"]
+        )
+        return {"question": q or "Summarise this paper.", "asked": bool(q)}
+
+    def _rewrite(self, state: AnswerState) -> dict:
+        cid = state["conversation_id"]
+        history = self.store.history(cid, self.cfg.history_turns) if cid else []
+        previous = self.store.last_user_question(cid) if cid else None
+        standalone, rw = rewrite(state["question"], history, self.llm, previous)
+        return {
+            "history": history,
+            "standalone": standalone,
+            "rewrite": rw,
+            "timings": self._timing(state, "rewrite", state["started"]),
+        }
+
+    def _retrieve(self, state: AnswerState) -> dict:
+        t = time.perf_counter()
+        q, task = state["question"], state["task"]
+        standalone = state["standalone"]
+        filters, conversation_id = state["filters"], state["conversation_id"]
         try:
             merged, results = self.retrieve(
-                standalone if asked else "", task, paper_ids, filters, self.cfg.k
+                standalone if state["asked"] else "", task, state["paper_ids"], filters, self.cfg.k
             )
         except TaskError as e:
             raise InputError("invalid_task_arguments", str(e)) from None
-        t = lap("retrieval", t)
         retrieval = {
             "calls": [
                 {
@@ -206,48 +303,67 @@ class ResearchAssistant:
             "llm": getattr(self.llm, "name", None),
             "prompt_version": prompts.PROMPT_VERSION,
             "effort": self.cfg.effort,
-            "rewrite": rw,
+            "rewrite": state["rewrite"],
+        }
+        update = {
+            "merged": merged,
+            "base": base,
+            "generation": gen,
+            "timings": self._timing(state, "retrieval", t),
         }
         if not merged:
-            out = AnswerOut(
+            update["out"] = AnswerOut(
                 **base,
                 status="insufficient",
                 answer="No passages in the corpus match this question.",
                 warnings=["no_evidence_retrieved"],
                 generation={**gen, "skipped": "no_evidence"},
             )
-            return self._finish(out, timings, t0, conversation_id)
-        evidence = build_evidence(self.conn, merged, self.cfg.context_tokens)
-        t = lap("context", t)
+        return update
+
+    def _build_evidence(self, state: AnswerState) -> dict:
+        t = time.perf_counter()
+        evidence = build_evidence(self.conn, state["merged"], self.cfg.context_tokens)
         ev_out = [evidence_out(e) for e in evidence]
-        if retrieval["insufficient"] and self.cfg.abstain_on_weak_retrieval:
-            out = AnswerOut(
-                **base,
+        update = {
+            "evidence": evidence,
+            "evidence_out": ev_out,
+            "timings": self._timing(state, "context", t),
+        }
+        if state["base"]["retrieval"]["insufficient"] and self.cfg.abstain_on_weak_retrieval:
+            update["out"] = AnswerOut(
+                **state["base"],
                 status="insufficient",
                 answer="The corpus does not appear to contain evidence for this question: the "
                 "closest passages match it only weakly. They are listed for inspection.",
                 evidence=ev_out,
                 warnings=["weak_retrieval_abstained"],
-                generation={**gen, "skipped": "weak_retrieval"},
+                generation={**state["generation"], "skipped": "weak_retrieval"},
             )
-            return self._finish(out, timings, t0, conversation_id)
+        return update
+
+    def _generate(self, state: AnswerState) -> dict:
+        if self.llm is None:
+            return {
+                "out": AnswerOut(
+                    **state["base"],
+                    status="error",
+                    answer="",
+                    evidence=state["evidence_out"],
+                    warnings=["llm_unavailable"],
+                    generation={**state["generation"], "skipped": "no_llm"},
+                )
+            }
+        t = time.perf_counter()
         note = ""
-        if retrieval["insufficient"]:
+        if state["base"]["retrieval"]["insufficient"]:
             note = (
                 "Note: retrieval found only weak matches for this question; check whether the "
                 "passages actually address it before answering."
             )
-        if self.llm is None:
-            out = AnswerOut(
-                **base,
-                status="error",
-                answer="",
-                evidence=ev_out,
-                warnings=["llm_unavailable"],
-                generation={**gen, "skipped": "no_llm"},
-            )
-            return self._finish(out, timings, t0, conversation_id)
-        msgs = prompts.build_messages(q, task, evidence, history, note)
+        msgs = prompts.build_messages(
+            state["question"], state["task"], state["evidence"], state["history"], note
+        )
         try:
             resp = self.llm.generate(
                 system=prompts.system_blocks(),
@@ -256,20 +372,25 @@ class ResearchAssistant:
                 effort=self.cfg.effort,
             )
         except LLMError as e:
-            t = lap("generation", t)
-            out = AnswerOut(
-                **base,
-                status="error",
-                answer="",
-                evidence=ev_out,
-                warnings=[f"llm_{e.kind}"],
-                generation={**gen, "error": e.kind},
-            )
-            return self._finish(out, timings, t0, conversation_id)
-        t = lap("generation", t)
+            return {
+                "timings": self._timing(state, "generation", t),
+                "out": AnswerOut(
+                    **state["base"],
+                    status="error",
+                    answer="",
+                    evidence=state["evidence_out"],
+                    warnings=[f"llm_{e.kind}"],
+                    generation={**state["generation"], "error": e.kind},
+                ),
+            }
+        return {"response": resp, "timings": self._timing(state, "generation", t)}
+
+    def _validate_answer(self, state: AnswerState) -> dict:
+        t = time.perf_counter()
+        resp, evidence = state["response"], state["evidence"]
+        base, gen, ev_out = state["base"], state["generation"], state["evidence_out"]
         parsed = parse_answer(resp)
         claims, citations, summary = validate(self.conn, parsed, evidence)
-        lap("validation", t)
         warnings: list[str] = []
         status = parsed.status
         if resp.stop_reason == "refusal":
@@ -308,7 +429,14 @@ class ResearchAssistant:
                 "fallback_used": resp.fallback_used,
             },
         )
-        return self._finish(out, timings, t0, conversation_id)
+        return {"out": out, "timings": self._timing(state, "validation", t)}
+
+    def _finish_node(self, state: AnswerState) -> dict:
+        return {
+            "out": self._finish(
+                state["out"], dict(state["timings"]), state["started"], state["conversation_id"]
+            )
+        }
 
     def _finish(self, out: AnswerOut, timings, t0, conversation_id) -> AnswerOut:
         timings["total"] = round((time.perf_counter() - t0) * 1000, 1)

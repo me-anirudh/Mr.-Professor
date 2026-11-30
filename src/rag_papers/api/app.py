@@ -106,7 +106,7 @@ def create_app(services: Services | None = None, factory=build_services) -> Fast
             app.state.services.conn.close()
 
     app = FastAPI(
-        title="Research Papers RAG API",
+        title="Mr Proffessor API",
         version="1.0.0",
         description="Grounded question answering over the AI-safety paper corpus, with "
         "citations validated against stored passages.",
